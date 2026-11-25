@@ -173,6 +173,30 @@
       "env": {
         "RINNG_API": "http://127.0.0.1:8033"
       }
+    },
+    {
+      "name": "rinng-live-8044",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": [
+        "run",
+        "rinng",
+        "live",
+        "--port",
+        "8044"
+      ],
+      "port": 8044
+    },
+    {
+      "name": "rinng-live-ui",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd web && exec ./node_modules/.bin/vite dev --port 3044 --strictPort"
+      ],
+      "port": 3044,
+      "env": {
+        "RINNG_API": "http://127.0.0.1:8044"
+      }
     }
   ]
 }
