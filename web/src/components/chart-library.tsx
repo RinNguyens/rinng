@@ -15,6 +15,7 @@ const TF: Record<string, string> = {
   "4h": "4H",
   "1d": "1D",
   "1w": "1W",
+  "1M": "1M",
 }
 const SHORT: Record<string, string> = {
   structure: "SMC",

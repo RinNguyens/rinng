@@ -62,7 +62,8 @@ export const LAYOUTS: Record<
   },
 }
 
-export const DAYS = [14, 30, 90, 180, 365, 1000, 2000]
+export const DAYS = [14, 30, 90, 180, 365, 1000, 2000, 3000]
+export const MONTHLY_DAYS = 3000 // 1M: ~100 candles, the whole history of most perps
 
 // Chart presets to drag from the library into a slot.
 export type Preset = Omit<PanelCfg, "id"> & { title: string; hint: string }
@@ -73,6 +74,14 @@ export const PRESETS: Array<Preset> = [
     lens: "structure",
     tf: "1d",
     days: 365,
+    period: "week",
+  },
+  {
+    title: "SMC structure 1M",
+    hint: "Monthly swings, BOS/CHoCH, OB, FVG over the whole history",
+    lens: "structure",
+    tf: "1M",
+    days: MONTHLY_DAYS,
     period: "week",
   },
   {

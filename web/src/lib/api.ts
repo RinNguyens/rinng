@@ -88,6 +88,8 @@ export type ProjectionStats = {
 
 export type ChartData = {
   candles: Array<Candle>
+  // Running candle of a timeframe the live feed does not build (1M), fetched with the chart.
+  forming?: Candle
   source: "curated" | "live"
   markers?: Array<Marker>
   zones?: Array<Zone>

@@ -39,6 +39,7 @@ _BARS = {
     "12h": "12Hutc",
     "1d": "1Dutc",
     "1w": "1Wutc",
+    "1M": "1Mutc",
 }
 
 CANDLES = "/api/v5/market/history-candles"

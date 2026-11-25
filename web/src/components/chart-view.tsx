@@ -227,7 +227,45 @@ export function ChartView({
     setDrawn({ chart, candles })
     // Running candle from /ws/live, drawn translucent until it closes and the lens reloads.
     const lastClosed = times[times.length - 1] ?? 0
+    const translucent = (b: { open: number; close: number }) =>
+      b.close >= b.open ? "rgba(38,166,154,0.55)" : "rgba(239,83,80,0.55)"
+    // Timeframes the live feed does not build (1M): the running candle comes with the chart
+    // data and follows the live price ticks.
+    let running =
+      data.forming && data.forming.time > lastClosed
+        ? { ...data.forming }
+        : null
+    const drawRunning = () => {
+      if (!running) return
+      const color = translucent(running)
+      try {
+        candles.update({
+          ...running,
+          time: running.time as Time,
+          color,
+          wickColor: color,
+        })
+      } catch {
+        /* older than the series' last point */
+      }
+    }
+    drawRunning()
     const offLive = live.on((e) => {
+      if (
+        running &&
+        e.type === "tick" &&
+        e.symbol === symbol &&
+        e.exchange === exchange
+      ) {
+        running = {
+          ...running,
+          close: e.price,
+          high: Math.max(running.high, e.price),
+          low: Math.min(running.low, e.price),
+        }
+        drawRunning()
+        return
+      }
       if (
         e.type !== "bar" ||
         e.tf !== cfg.tf ||

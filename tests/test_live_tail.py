@@ -70,3 +70,11 @@ def test_bucket_and_tail_start_alignment():
     assert tail_start(datetime(2026, 1, 14, 13, 7, tzinfo=UTC), "1d") == datetime(
         2026, 1, 13, tzinfo=UTC
     )
+
+
+def test_month_buckets_use_calendar_months():
+    ms = lambda *a: int(datetime(*a, tzinfo=UTC).timestamp() * 1000)  # noqa: E731
+    assert bucket_start_ms(ms(2026, 11, 25, 21), "1M") == ms(2026, 11, 1)
+    assert bucket_start_ms(ms(2026, 12, 1), "1M") == ms(2026, 12, 1)
+    assert bucket_start_ms(ms(2024, 2, 29, 23, 59), "1M") == ms(2024, 2, 1)
+    assert bucket_start_ms(ms(2026, 11, 25), "3M") == ms(2026, 10, 1)

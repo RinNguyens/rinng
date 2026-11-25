@@ -66,7 +66,16 @@ def candles_json(ohlcv: pl.DataFrame) -> list[dict]:
 
 
 # Auto zigzag reversal threshold per timeframe: higher timeframes need bigger swings.
-ZIGZAG_AUTO = {"1m": 0.01, "5m": 0.015, "15m": 0.02, "1h": 0.03, "4h": 0.05, "1d": 0.08, "1w": 0.12}
+ZIGZAG_AUTO = {
+    "1m": 0.01,
+    "5m": 0.015,
+    "15m": 0.02,
+    "1h": 0.03,
+    "4h": 0.05,
+    "1d": 0.08,
+    "1w": 0.12,
+    "1M": 0.18,
+}
 
 
 WYCKOFF_CLUSTER_BARS = 10  # same-kind Wyckoff events closer than this merge into one label
@@ -527,8 +536,8 @@ def lens_indicators(o: pl.DataFrame, ctx: dict) -> dict:
 
 
 # Bars of lookahead per timeframe: 5m ≈ 4 hours, 15m/1h ≈ half a day/2 days, 4h ≈ 7 days,
-# 1d ≈ 1 month.
-HORIZON = {"5m": 48, "15m": 48, "1h": 48, "4h": 42, "1d": 30, "1w": 12}
+# 1d ≈ 1 month, 1w ≈ a quarter, 1M ≈ a year.
+HORIZON = {"5m": 48, "15m": 48, "1h": 48, "4h": 42, "1d": 30, "1w": 12, "1M": 12}
 CONE = "#42a5f5"
 
 

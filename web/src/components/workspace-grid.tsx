@@ -28,6 +28,7 @@ import type { SyncGroup } from "@/lib/chart-sync"
 import {
   DAYS,
   LAYOUTS,
+  MONTHLY_DAYS,
   PRESETS,
   fromPreset,
   setSlot,
@@ -221,6 +222,7 @@ const TF_LABEL: Record<string, string> = {
   "4h": "4H",
   "1d": "1D",
   "1w": "1W",
+  "1M": "1M",
 }
 
 function Panel({
@@ -307,7 +309,14 @@ function Panel({
         <Pick
           items={tfItems}
           value={cfg.tf}
-          onChange={(v) => onChange({ ...cfg, tf: v })}
+          onChange={(v) =>
+            onChange({
+              ...cfg,
+              tf: v,
+              // A monthly chart needs years of history to have enough candles to analyse.
+              days: v === "1M" ? Math.max(cfg.days, MONTHLY_DAYS) : cfg.days,
+            })
+          }
           label="Timeframe"
         />
         <Pick
