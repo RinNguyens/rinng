@@ -95,6 +95,69 @@ def _attrs(value: str | None) -> dict:
     return json.loads(value) if value else {}
 
 
+def clip_to(payload: dict, start: int) -> dict:
+    """Overlays computed on a longer history, cut to a window opening at `start` (seconds):
+    drop markers and points before it, and levels/zones that ended before it. A level or zone
+    that began earlier keeps its real start time (the chart draws it from the left edge)."""
+    out = dict(payload)
+    if "markers" in out:
+        out["markers"] = [m for m in out["markers"] if m["time"] >= start]
+    for key in ("levels", "zones"):
+        if key in out:
+            out[key] = [x for x in out[key] if x.get("t1") is None or x["t1"] >= start]
+    for key in ("lines", "histos"):
+        if key in out:
+            out[key] = [
+                {**s, "data": [d for d in s["data"] if d["time"] >= start]} for s in out[key]
+            ]
+    return out
+
+
+# Zigzag reversal that separates major legs (the impulse a Fibonacci retracement is drawn on):
+# far larger than ZIGZAG_AUTO, so pullbacks inside a trend do not start a new leg.
+MAJOR_LEG = {
+    "1m": 0.02,
+    "5m": 0.03,
+    "15m": 0.04,
+    "1h": 0.06,
+    "4h": 0.1,
+    "1d": 0.18,
+    "1w": 0.35,
+    "1M": 0.5,
+}
+
+
+def major_leg(o: pl.DataFrame, tf: str, start: int) -> dict | None:
+    """The major leg behind the window's extreme, for the auto Fibonacci.
+
+    End (b, Fibonacci 0): the window's highest high or lowest low, whichever came later.
+    Start (a, Fibonacci 1): the major zigzag pivot of the other kind right before it, searched
+    in the whole history `o`, so the leg may begin before the window (e.g. the cycle low under
+    an all-time high). None when no such pivot exists (the chart then falls back to the
+    window's own high and low)."""
+    high, low = o["high"].to_numpy(), o["low"].to_numpy()
+    times = o["open_time"]
+    s = int(np.searchsorted(np.array([ts(t) for t in times]), start))
+    if s >= o.height:
+        return None
+    hi, lo = s + int(np.argmax(high[s:])), s + int(np.argmin(low[s:]))
+    down = lo > hi
+    end = lo if down else hi
+    before = [
+        p
+        for p in elliott.zigzag_pivots(high, low, pct=MAJOR_LEG[tf])
+        if p[0] < end and p[1] == ("H" if down else "L")
+    ]
+    if not before:
+        return None
+    i0, _, p0, _ = before[-1]
+    return {
+        "a": {"t": ts(times[i0]), "p": p0},
+        "b": {"t": ts(times[end]), "p": float(low[end] if down else high[end])},
+        "down": down,
+    }
+
+
 def _zone(e: dict, color: str, label: str, style: str = "solid") -> dict:
     return {
         "t0": ts(e["event_time"]),

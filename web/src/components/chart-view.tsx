@@ -332,6 +332,7 @@ export function ChartView({
             candles={data.candles}
             storageKey={`rinng.drawings.${exchange}.${symbol}.${cfg.tf}`}
             autoFib={wide}
+            fibSwing={data.fib}
           />
         ) : null}
         {!data && !error ? (

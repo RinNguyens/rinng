@@ -193,6 +193,7 @@ export function ChartTools({
   storageKey,
   autoFib,
   fibBars,
+  fibSwing,
 }: {
   chart: IChartApi
   series: ISeriesApi<"Candlestick">
@@ -201,6 +202,8 @@ export function ChartTools({
   autoFib?: boolean
   // auto Fibonacci over the last N candles only (default: the whole window)
   fibBars?: number
+  // auto Fibonacci leg chosen by the server (start may be older than the first candle)
+  fibSwing?: { a: Pt; b: Pt; down: boolean } | null
 }) {
   const times = useMemo(() => candles.map((c) => c.time), [candles])
   const axis = useMemo(() => makeAxis(times), [times])
@@ -327,8 +330,8 @@ export function ChartTools({
   }
 
   const swing = useMemo(
-    () => majorSwing(fibBars ? candles.slice(-fibBars) : candles),
-    [candles, fibBars]
+    () => fibSwing ?? majorSwing(fibBars ? candles.slice(-fibBars) : candles),
+    [candles, fibBars, fibSwing]
   )
   const el = svg.current
   const W = el?.clientWidth ?? 0

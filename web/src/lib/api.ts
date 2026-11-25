@@ -90,6 +90,13 @@ export type ChartData = {
   candles: Array<Candle>
   // Running candle of a timeframe the live feed does not build (1M), fetched with the chart.
   forming?: Candle
+  // Auto Fibonacci leg (structure, liquidity): a = start (level 1), b = end (level 0), times in
+  // seconds; a can be older than the first candle. Null: the chart uses the window's high/low.
+  fib?: {
+    a: { t: number; p: number }
+    b: { t: number; p: number }
+    down: boolean
+  } | null
   source: "curated" | "live"
   markers?: Array<Marker>
   zones?: Array<Zone>
