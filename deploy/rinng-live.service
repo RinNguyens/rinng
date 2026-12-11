@@ -1,0 +1,23 @@
+# systemd (Linux VPS): the public web app with realtime data. `rinng live` already runs the
+# collector, so do not also enable rinng-collector.service on the same machine.
+# Edit User and WorkingDirectory, build the UI (pnpm --dir web install && pnpm --dir web build), then:
+#   sudo cp deploy/rinng-live.service /etc/systemd/system/
+#   sudo systemctl enable --now rinng-live
+# It listens on 127.0.0.1:8000 only; put Caddy in front for HTTPS (see deploy/Caddyfile).
+# Before that, run `uv run rinng check` on the VPS to make sure the exchanges do not block its IP.
+[Unit]
+Description=rinng web app (realtime)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=rinng
+WorkingDirectory=/opt/rinng
+ExecStart=/usr/local/bin/uv run rinng live --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=10
+KillSignal=SIGTERM
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target
