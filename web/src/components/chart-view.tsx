@@ -380,7 +380,13 @@ export function ChartView({
         <StructureEvents data={data} />
       ) : null}
       {data?.plan && !hideStrip ? (
-        <TradePlanPanel plan={data.plan} show={planShow} onShow={setPlanPick} />
+        <TradePlanPanel
+          plan={data.plan}
+          symbol={symbol}
+          exchange={exchange}
+          show={planShow}
+          onShow={setPlanPick}
+        />
       ) : null}
     </div>
   )

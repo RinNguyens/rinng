@@ -1,8 +1,12 @@
 // Under the Wyckoff / Elliott chart: the LONG / SHORT plan from the lens (src/rinng/web/
 // wyckoff_plan.py): a bias from four readings, then one setup per side with entry zone, stop,
 // targets and reward:risk. The chosen side's zone and levels are drawn on the chart.
+// Levels come from the last closed candle; each setup's status follows the live price.
 import { useState } from "react"
 import type { PlanSetup, TradePlan } from "@/lib/api"
+import { useLiveQuote } from "@/lib/live"
+import { setupStatus } from "@/lib/plan"
+import type { SetupStatus } from "@/lib/plan"
 import { cn } from "@/lib/utils"
 
 export type PlanShow = "long" | "short" | "both" | "off"
@@ -36,10 +40,10 @@ const KIND = {
   fib: "Fib pullback",
 }
 
-function status(s: PlanSetup) {
+function status(side: PlanSetup["side"], s: SetupStatus) {
   switch (s.status) {
     case "in_zone":
-      return { text: "price is in the entry zone", cls: SIDE_TEXT[s.side] }
+      return { text: "price is in the entry zone", cls: SIDE_TEXT[side] }
     case "wait":
       return {
         text: `wait: needs ${signed(s.dist ?? 0)} to reach the zone`,
@@ -65,18 +69,22 @@ function status(s: PlanSetup) {
 
 function SetupCard({
   s,
-  close,
+  price,
+  live,
   active,
   onPick,
 }: {
   s: PlanSetup
-  close: number
+  price: number
+  live: boolean
   active: boolean
   onPick: () => void
 }) {
   const long = s.side === "long"
-  const st = status(s)
-  const move = (p: number) => signed((p - close) / close)
+  const now = live ? setupStatus(s, price) : s
+  const st = status(s.side, now)
+  const atClose = status(s.side, s)
+  const move = (p: number) => signed((p - price) / price)
   return (
     <button
       type="button"
@@ -89,13 +97,23 @@ function SetupCard({
             ? "border-emerald-500/50 bg-emerald-500/5"
             : "border-red-500/50 bg-red-500/5"
           : "border-foreground/10",
-        (s.status === "invalid" || s.status === "extended") && "opacity-60"
+        (now.status === "invalid" || now.status === "extended") && "opacity-60"
       )}
     >
       <span className="flex items-baseline gap-1.5">
         <b className={SIDE_TEXT[s.side]}>{long ? "▲ LONG" : "▼ SHORT"}</b>
         <span className="text-muted-foreground">{KIND[s.kind]}</span>
-        <span className={cn("ml-auto", st.cls)}>{st.text}</span>
+        <span
+          className={cn("ml-auto", st.cls)}
+          title={
+            live
+              ? `At the live price. At the last close: ${atClose.text}`
+              : "At the last closed candle"
+          }
+        >
+          {live ? "● " : ""}
+          {st.text}
+        </span>
       </span>
       <span className="truncate text-muted-foreground" title={s.basis}>
         {s.basis}
@@ -134,13 +152,20 @@ function SetupCard({
 
 export function TradePlanPanel({
   plan,
+  symbol,
+  exchange,
   show,
   onShow,
 }: {
   plan: TradePlan
+  symbol: string
+  exchange: string
   show: PlanShow
   onShow: (s: PlanShow) => void
 }) {
+  const { tick } = useLiveQuote(symbol, exchange)
+  const live = tick != null
+  const price = tick?.price ?? plan.close
   const [open, setOpen] = useState(() => {
     try {
       return localStorage.getItem(OPEN_KEY) !== "0"
@@ -192,8 +217,15 @@ export function TradePlanPanel({
           {plan.score}/{total}
         </span>
         <span className="text-muted-foreground">
-          close {px(plan.close)} · ATR {px(plan.atr)} (
-          {((plan.atr / plan.close) * 100).toFixed(2)}%)
+          close {px(plan.close)}
+          {live ? (
+            <>
+              {" · "}
+              <span className="text-foreground">live {px(price)}</span> (
+              {signed((price - plan.close) / plan.close, 2)})
+            </>
+          ) : null}{" "}
+          · ATR {px(plan.atr)} ({((plan.atr / plan.close) * 100).toFixed(2)}%)
         </span>
         <span className="ml-auto inline-flex items-center gap-0.5">
           <span className="mr-1 text-muted-foreground">on chart</span>
@@ -240,15 +272,19 @@ export function TradePlanPanel({
               <SetupCard
                 key={s.side}
                 s={s}
-                close={plan.close}
+                price={price}
+                live={live}
                 active={show === s.side || show === "both"}
                 onPick={() => onShow(show === s.side ? "both" : s.side)}
               />
             ))}
           </div>
           <p className="mt-1 text-muted-foreground">
-            Rules on closed candles; Wyckoff / Elliott edges are unverified. A
-            plan to check, not advice: size the position from the stop.
+            Zones, stops and targets come from the last closed candle and are
+            recomputed when the next one closes
+            {live ? "; ● status and % moves follow the live price" : ""}.
+            Wyckoff / Elliott edges are unverified. A plan to check, not advice:
+            size the position from the stop.
           </p>
         </>
       ) : null}
