@@ -54,9 +54,6 @@ def test_active_range_gives_edge_trades():
     assert shorts[0]["zone"] == [103, 104] and shorts[0]["stop"] > 104
     votes = {v["name"]: v["side"] for v in p["votes"]}
     assert votes["event"] == "long"  # spring 9 candles ago
-    zones, levels = wp.overlays(p, 0)
-    assert {z["layer"] for z in zones} == {"plan-long", "plan-short"}
-    assert len(levels) == 3 * len(p["setups"])
 
 
 def test_broken_range_gives_retest_long():

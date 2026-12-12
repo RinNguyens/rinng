@@ -11,15 +11,15 @@ import { cn } from "@/lib/utils"
 
 export type PlanShow = "long" | "short" | "both" | "off"
 
-const OPEN_KEY = "rinng.plan.open"
+// Collapsed by default: the chart carries the levels; the panel holds the reasons.
+const OPEN_KEY = "rinng.plan.details"
 
 const px = (v: number) =>
   v.toLocaleString("en-US", {
     maximumFractionDigits: v >= 100 ? 1 : v >= 1 ? 4 : 6,
   })
-const signed = (v: number, digits = 1) =>
+const signed = (v: number, digits = Math.abs(v) < 0.01 ? 2 : 1) =>
   `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(digits)}%`
-
 const SIDE_TEXT = {
   long: "text-emerald-500",
   short: "text-red-500",
@@ -168,9 +168,9 @@ export function TradePlanPanel({
   const price = tick?.price ?? plan.close
   const [open, setOpen] = useState(() => {
     try {
-      return localStorage.getItem(OPEN_KEY) !== "0"
+      return localStorage.getItem(OPEN_KEY) === "1"
     } catch {
-      return true
+      return false
     }
   })
   const toggle = () =>
@@ -288,6 +288,95 @@ export function TradePlanPanel({
           </p>
         </>
       ) : null}
+    </div>
+  )
+}
+
+const SHORT_STATUS = {
+  in_zone: "in zone",
+  wait: "wait",
+  past_zone: "past zone",
+  invalid: "invalid",
+  extended: "used up",
+} as const
+
+// Compact read-out over the chart: bias, then each setup's live status; click a setup to
+// draw only it (click again for both).
+export function PlanHud({
+  plan,
+  symbol,
+  exchange,
+  show,
+  onShow,
+}: {
+  plan: TradePlan
+  symbol: string
+  exchange: string
+  show: PlanShow
+  onShow: (s: PlanShow) => void
+}) {
+  const { tick } = useLiveQuote(symbol, exchange)
+  const price = tick?.price ?? plan.close
+  const bias = plan.bias
+  return (
+    <div className="pointer-events-none absolute top-2 left-14 z-20 flex max-w-[calc(100%-8rem)] flex-wrap items-center gap-1 font-heading text-[11px]">
+      <span
+        className={cn(
+          "rounded-md px-1.5 py-0.5 font-semibold shadow-sm backdrop-blur",
+          bias === "long" && "bg-emerald-500/20 text-emerald-400",
+          bias === "short" && "bg-red-500/20 text-red-400",
+          bias === "wait" && "bg-amber-500/20 text-amber-400"
+        )}
+        title="Bias: sum of the four readings in the plan below"
+      >
+        {bias === "wait" ? "WAIT" : bias.toUpperCase()}{" "}
+        {plan.score > 0 ? "+" : ""}
+        {plan.score}/{plan.votes.length}
+      </span>
+      {plan.setups.map((s) => {
+        const st = tick ? setupStatus(s, price) : s
+        const on = show === s.side || show === "both"
+        const long = s.side === "long"
+        const dead = st.status === "invalid" || st.status === "extended"
+        return (
+          <button
+            key={s.side}
+            type="button"
+            onClick={() => onShow(show === s.side ? "both" : s.side)}
+            aria-pressed={on}
+            className={cn(
+              "pointer-events-auto rounded-md border bg-background/80 px-1.5 py-0.5 shadow-sm backdrop-blur hover:bg-muted",
+              on
+                ? long
+                  ? "border-emerald-500/60"
+                  : "border-red-500/60"
+                : "border-foreground/10 opacity-70",
+              dead && "opacity-50"
+            )}
+            title={`${s.basis}. Click to draw only this side.`}
+          >
+            <b className={SIDE_TEXT[s.side]}>{long ? "▲ LONG" : "▼ SHORT"}</b>{" "}
+            <span
+              className={
+                st.status === "in_zone"
+                  ? SIDE_TEXT[s.side]
+                  : dead
+                    ? "text-muted-foreground"
+                    : "text-amber-400"
+              }
+            >
+              {tick ? "● " : ""}
+              {SHORT_STATUS[st.status]}
+              {st.status === "wait" || st.status === "past_zone"
+                ? ` ${signed(st.dist ?? 0)}`
+                : ""}
+            </span>{" "}
+            <span className="text-muted-foreground">
+              {s.rr1.toFixed(1)}R / {s.rr2.toFixed(1)}R
+            </span>
+          </button>
+        )
+      })}
     </div>
   )
 }

@@ -23,8 +23,6 @@ Rules only, on closed candles; Wyckoff / Elliott edges after costs are unverifie
 rinng.analysis.wyckoff and rinng.analysis.elliott). Not advice.
 """
 
-from typing import Any
-
 import numpy as np
 import polars as pl
 
@@ -312,44 +310,3 @@ def plan(
         "votes": votes,
         "setups": setups,
     }
-
-
-def overlays(p: dict, t0: int) -> tuple[list[dict], list[dict]]:
-    """Entry zones and stop / target levels for the chart, from candle time t0 to the right
-    edge, tagged with layer plan-long / plan-short."""
-    zones: list[dict[str, Any]] = []
-    levels: list[dict[str, Any]] = []
-    for s in p["setups"]:
-        long_ = s["side"] == "long"
-        color = "#26a69a" if long_ else "#ef5350"
-        tag = "L" if long_ else "S"
-        layer = f"plan-{s['side']}"
-        zones.append(
-            {
-                "t0": t0,
-                "t1": None,
-                "p0": s["zone"][0],
-                "p1": s["zone"][1],
-                "color": color,
-                "label": f"{'LONG' if long_ else 'SHORT'} entry",
-                "style": "solid",
-                "layer": layer,
-            }
-        )
-        for name, price, c, dash in (
-            ("SL", s["stop"], "#9e9e9e", False),
-            ("TP1", s["tp1"], color, True),
-            ("TP2", s["tp2"], color, True),
-        ):
-            levels.append(
-                {
-                    "t0": t0,
-                    "t1": None,
-                    "price": price,
-                    "color": c,
-                    "label": f"{tag} {name} {_px(price)}",
-                    "dash": dash,
-                    "layer": layer,
-                }
-            )
-    return zones, levels

@@ -15,6 +15,7 @@ import type {
 import type { ChartData, ProjectionStats } from "@/lib/api"
 import { api } from "@/lib/api"
 import { RinngOverlay } from "@/lib/overlay"
+import { PositionOverlay } from "@/lib/position-overlay"
 import { cssColor } from "@/lib/chart-sync"
 import type { SyncGroup } from "@/lib/chart-sync"
 import type { PanelCfg } from "@/lib/workspaces"
@@ -22,7 +23,7 @@ import { live, useBarClose } from "@/lib/live"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ChartTools } from "@/components/chart-tools"
 import { StructureEvents } from "@/components/structure-events"
-import { TradePlanPanel } from "@/components/trade-plan"
+import { PlanHud, TradePlanPanel } from "@/components/trade-plan"
 import type { PlanShow } from "@/components/trade-plan"
 
 type Props = {
@@ -58,25 +59,25 @@ export function ChartView({
   const [drawn, setDrawn] = useState<{
     chart: IChartApi
     candles: ISeriesApi<"Candlestick">
-    overlay: RinngOverlay
+    position: PositionOverlay | null
   } | null>(null)
   // Which side of the Wyckoff / Elliott plan is drawn; null = follow the plan's bias.
   const [planPick, setPlanPick] = useState<PlanShow | null>(null)
   const planShow: PlanShow =
     planPick ??
     (data?.plan ? (data.plan.bias === "wait" ? "both" : data.plan.bias) : "off")
-  const shown = useMemo(() => {
-    if (!data?.plan) return data
-    const keep = (layer?: string) =>
-      !layer?.startsWith("plan-") ||
-      planShow === "both" ||
-      layer === `plan-${planShow}`
-    return {
-      ...data,
-      zones: data.zones?.filter((z) => keep(z.layer)),
-      levels: data.levels?.filter((l) => keep(l.layer)),
-    }
-  }, [data, planShow])
+  // Until a side is picked, setups that are already invalid or used up stay off the chart
+  // (the status chips still list them).
+  const planSetups = useMemo(
+    () =>
+      (data?.plan?.setups ?? []).filter(
+        (x) =>
+          (planShow === "both" || x.side === planShow) &&
+          (planPick != null ||
+            (x.status !== "invalid" && x.status !== "extended"))
+      ),
+    [data, planShow, planPick]
+  )
   // SMC structure and Liquidity open zoomed out with the major-swing Fibonacci (0.618) drawn.
   const wide = cfg.lens === "structure" || cfg.lens === "liquidity"
   useBarClose(symbol, exchange, cfg.tf, () => setReload((n) => n + 1))
@@ -126,10 +127,10 @@ export function ChartView({
     setPlanPick(null)
   }, [cfg.lens, cfg.tf, cfg.days, cfg.period, cfg.zigzag, symbol, exchange])
 
-  // Plan side toggled: redraw the overlay only, not the whole chart.
+  // Plan side toggled: redraw the position boxes only, not the whole chart.
   useEffect(() => {
-    if (drawn && shown) drawn.overlay.set(shown)
-  }, [drawn, shown])
+    drawn?.position?.set(planSetups)
+  }, [drawn, planSetups])
 
   useEffect(() => {
     const el = host.current
@@ -171,6 +172,11 @@ export function ChartView({
     const overlay = new RinngOverlay(times)
     candles.attachPrimitive(overlay)
     overlay.set(data)
+    let position: PositionOverlay | null = null
+    if (data.plan) {
+      position = new PositionOverlay(times.length - 1)
+      candles.attachPrimitive(position)
+    }
     if (data.markers?.length) {
       createSeriesMarkers(
         candles,
@@ -188,7 +194,8 @@ export function ChartView({
           lineStyle: ln.name === "median" ? 2 : 0,
           priceLineVisible: false,
           lastValueVisible: ln.pane !== 0,
-          title: ln.name === "median" ? "" : ln.name,
+          // The zigzag is in the legend; its axis tag would sit on the plan's levels.
+          title: ln.name === "median" || ln.name === "zigzag" ? "" : ln.name,
         },
         ln.pane
       )
@@ -242,11 +249,12 @@ export function ChartView({
         .timeScale()
         .setVisibleLogicalRange({ from: n - 3 * h, to: n + h + 4 })
     } else if (data.plan) {
-      // Room on the right for the plan's entry zones and stop / target labels.
+      // Recent candles, zoomed in enough to read the plan, with room on the right for the
+      // position boxes. Scroll or zoom out for the whole window.
       const n = data.candles.length
       chart
         .timeScale()
-        .setVisibleLogicalRange({ from: -2, to: n + Math.max(15, n * 0.15) })
+        .setVisibleLogicalRange({ from: Math.max(-2, n - 160), to: n + 75 })
     } else if (wide) {
       // whole window plus room on the right for the Fibonacci labels
       const n = data.candles.length
@@ -256,7 +264,7 @@ export function ChartView({
     } else {
       chart.timeScale().fitContent()
     }
-    setDrawn({ chart, candles, overlay })
+    setDrawn({ chart, candles, position })
     // Running candle from /ws/live, drawn translucent until it closes and the lens reloads.
     const lastClosed = times[times.length - 1] ?? 0
     const translucent = (b: { open: number; close: number }) =>
@@ -365,6 +373,15 @@ export function ChartView({
             storageKey={`rinng.drawings.${exchange}.${symbol}.${cfg.tf}`}
             autoFib={wide}
             fibSwing={data.fib}
+          />
+        ) : null}
+        {data?.plan && !hideStrip ? (
+          <PlanHud
+            plan={data.plan}
+            symbol={symbol}
+            exchange={exchange}
+            show={planShow}
+            onShow={setPlanPick}
           />
         ) : null}
         {!data && !error ? (

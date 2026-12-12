@@ -496,13 +496,11 @@ def lens_wyckoff(o: pl.DataFrame, ctx: dict) -> dict:
                 }
             )
     markers.sort(key=lambda m: m["time"])
-    trade = wyckoff_plan.plan(o, piv, impulses, ranges, events)
-    plan_zones, plan_levels = wyckoff_plan.overlays(trade, ts(times[max(0, len(times) - 20)]))
     return {
         "markers": markers,
-        "zones": zones + plan_zones,
-        "levels": plan_levels,
-        "plan": trade,
+        "zones": zones,
+        # The chart draws the plan's setups itself (web/src/lib/position-overlay.ts).
+        "plan": wyckoff_plan.plan(o, piv, impulses, ranges, events),
         "lines": [{"name": "zigzag", "color": PURPLE, "pane": 0, "data": line}],
         "legend": [
             [BULL, "SC: selling climax; spring"],
