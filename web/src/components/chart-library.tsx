@@ -26,6 +26,7 @@ const SHORT: Record<string, string> = {
   derivatives: mark("Derivatives"),
   indicators: mark("Indicators"),
   forecast: mark("Projection"),
+  ls: "L/S",
 }
 
 // Small picture of a layout, drawn with the layout's own grid-template-areas.

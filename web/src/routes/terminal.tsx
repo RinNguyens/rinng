@@ -58,6 +58,7 @@ const NAV = [
   { to: "/terminal/market", label: mark("Market") },
   { to: "/terminal/coin", label: mark("Coin") },
   { to: "/terminal/charts", label: mark("Charts") },
+  { to: "/terminal/ls", label: "L/S" },
   { to: "/terminal/wallet", label: mark("Wallet") },
 ] as const
 

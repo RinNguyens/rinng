@@ -49,6 +49,19 @@ export function ChartView({
 }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const [data, setData] = useState<ChartData | null>(null)
+  // What `data` answers. Until the new request lands after a lens / timeframe / coin change,
+  // the old data is stale: not drawn, so its visible range is not carried to the new chart.
+  const reqKey = [
+    cfg.lens,
+    cfg.tf,
+    cfg.days,
+    cfg.period,
+    cfg.zigzag ?? "auto",
+    symbol,
+    exchange,
+  ].join("|")
+  const [dataKey, setDataKey] = useState("")
+  const stale = dataKey !== reqKey
   const [error, setError] = useState<string | null>(null)
   const status = useRef(onStatus)
   status.current = onStatus
@@ -91,6 +104,7 @@ export function ChartView({
       .then((d) => {
         if (!alive) return
         setData(d)
+        setDataKey(reqKey)
         dataCb.current?.(d)
         status.current?.({ loading: false, source: d.source })
       })
@@ -111,6 +125,7 @@ export function ChartView({
     symbol,
     exchange,
     reload,
+    reqKey,
   ])
 
   // A new lens/timeframe/instrument starts from the default view.
@@ -126,7 +141,7 @@ export function ChartView({
 
   useEffect(() => {
     const el = host.current
-    if (!el || !data) return
+    if (!el || !data || stale) return
     const text = cssColor("--muted-foreground", "#a8a29e")
     const line = cssColor("--border", "#292524")
     const chart = createChart(el, {
@@ -224,7 +239,8 @@ export function ChartView({
     }
     const panes = chart.panes()
     if (panes.length > 1) {
-      panes[0].setStretchFactor(3)
+      // L/S: four positioning panes under the candles; keep the candles the main view.
+      panes[0].setStretchFactor(cfg.lens === "ls" ? 5 : 3)
       for (const p of panes.slice(1)) p.setStretchFactor(1)
     }
     if (view.current) {
@@ -335,7 +351,7 @@ export function ChartView({
       setDrawn(null)
       chart.remove()
     }
-  }, [data, sync, cfg.id, cfg.tf, symbol, exchange, wide])
+  }, [data, stale, sync, cfg.id, cfg.tf, cfg.lens, symbol, exchange, wide])
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -367,7 +383,7 @@ export function ChartView({
             fibSwing={data.fib}
           />
         ) : null}
-        {data?.plan && !hideStrip ? (
+        {data?.plan && !hideStrip && !stale ? (
           <PlanHud
             plan={data.plan}
             symbol={symbol}
@@ -376,7 +392,7 @@ export function ChartView({
             onShow={setPlanPick}
           />
         ) : null}
-        {!data && !error ? (
+        {(!data || stale) && !error ? (
           <Skeleton className="absolute inset-3 rounded-xl" />
         ) : null}
         {error ? (
@@ -388,7 +404,7 @@ export function ChartView({
       {cfg.lens === "structure" && data ? (
         <StructureEvents data={data} />
       ) : null}
-      {data?.plan && !hideStrip ? (
+      {data?.plan && !hideStrip && !stale ? (
         <TradePlanPanel
           plan={data.plan}
           symbol={symbol}

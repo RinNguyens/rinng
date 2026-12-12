@@ -455,7 +455,7 @@ class Rinng:
                     more = self.candles(exchange, sym, tf, int(need) + 1)[0]
                     hist = more if more.height > hist.height else hist
                 ctx["history"] = hist if hist.height >= o.height else o
-            if lens == "derivatives":
+            if lens in ("derivatives", "ls"):
                 ctx.update(self.derivs(exchange, sym, o["open_time"][0]))
             if hist is None:
                 payload = LENSES[lens][1](o, ctx)

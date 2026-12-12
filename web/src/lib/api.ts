@@ -108,8 +108,33 @@ export type ChartData = {
   legend?: Array<[string, string]>
   forecast?: Projection
   stats?: ProjectionStats | null
-  // Wyckoff / Elliott lens only (src/rinng/web/wyckoff_plan.py).
+  // Wyckoff / Elliott and L/S lenses (src/rinng/web/wyckoff_plan.py).
   plan?: TradePlan
+  // L/S lens only (src/rinng/web/positioning.py).
+  positioning?: Positioning
+}
+
+export type PositioningReading = {
+  name: "funding" | "oi" | "ls" | "flow"
+  side: "long" | "short" | "neutral"
+  text: string
+}
+export type Positioning = {
+  funding: { rate_pct: number; annual_pct: number; avg_7d_pct: number; time: number } | null
+  oi: {
+    base: number
+    value: number | null
+    chg_24h_pct: number | null
+    price_chg_24h_pct: number | null
+    chg_7d_pct: number | null
+    time: number
+    state: "long_build" | "short_build" | "short_cover" | "long_liquidation" | null
+  } | null
+  ls: { ratio: number; long_pct: number; chg_24h: number | null; time: number } | null
+  flow: { buy_share: number; delta: number; bars: number } | null
+  readings: Array<PositioningReading>
+  score: number
+  lean: "long" | "short" | "neutral"
 }
 
 export type PlanVote = {
@@ -135,6 +160,8 @@ export type PlanSetup = {
   status: "in_zone" | "wait" | "past_zone" | "invalid" | "extended"
   dist: number | null
 }
+// GET /api/plan: the plan alone on its timeframe's recent window.
+export type PlanReply = TradePlan & { symbol: string; exchange: string; tf: string; days: number }
 export type TradePlan = {
   close: number
   atr: number
@@ -333,6 +360,7 @@ export const api = {
     exchange: string
   }) => get<ChartData>("/api/chart", p),
   summary: (p: { symbol: string; exchange: string }) => get<Summary>("/api/summary", p),
+  plan: (p: { symbol: string; exchange: string; tf: string }) => get<PlanReply>("/api/plan", p),
   desk: (p: { symbol: string; exchange: string }) => get<Desk>("/api/desk", p),
   market: (p: { exchange: string }) => get<MarketSnapshot>("/api/market", p),
   news: (base: string) => get<News>("/api/news", { base, limit: 80 }),

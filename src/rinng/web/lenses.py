@@ -31,7 +31,7 @@ from rinng.analysis import (
     wyckoff,
 )
 from rinng.analysis.structure import swing_table
-from rinng.web import wyckoff_plan
+from rinng.web import positioning, wyckoff_plan
 
 BULL, BEAR, POC, GREY, PURPLE, BLUE = (
     "#26a69a",
@@ -603,6 +603,50 @@ def lens_indicators(o: pl.DataFrame, ctx: dict) -> dict:
     }
 
 
+LS_LIQUIDITY = 2  # untaken BSL above / SSL below drawn on the L/S chart, per side
+
+
+def lens_ls(o: pl.DataFrame, ctx: dict) -> dict:
+    """L/S: one chart for taking a long or a short. The Wyckoff / Elliott plan (position boxes,
+    the range and the zigzag it reads), the nearest untaken liquidity above and below (where
+    stops sit), and the positioning panes: funding, open interest, long/short accounts, CVD,
+    with their readings (rinng.web.positioning)."""
+    wy = lens_wyckoff(o, ctx)
+    close = float(o["close"][-1])
+    lv = liquidity.liquidity_levels(o).filter(pl.col("invalidated_at").is_null())
+    above = lv.filter((pl.col("kind") == "liquidity_bsl") & (pl.col("price_low") > close))
+    below = lv.filter((pl.col("kind") == "liquidity_ssl") & (pl.col("price_low") < close))
+    levels = [
+        {
+            "t0": ts(e["event_time"]),
+            "t1": None,
+            "price": e["price_low"],
+            "color": BULL if e["kind"] == "liquidity_bsl" else BEAR,
+            "label": "BSL" if e["kind"] == "liquidity_bsl" else "SSL",
+            "dash": True,
+        }
+        for e in above.sort("price_low").head(LS_LIQUIDITY).to_dicts()
+        + below.sort("price_low", descending=True).head(LS_LIQUIDITY).to_dicts()
+    ]
+    der = lens_derivatives(o, ctx)
+    legend = [
+        [BULL, "▲ LONG / ▼ SHORT boxes: entry zone, SL, TP1, TP2 from the plan below"],
+        [BLUE, "Wyckoff trading range; purple: zigzag, 1–5 Elliott; orange: A-B-C"],
+        [GREY, f"dashed BSL / SSL: nearest {LS_LIQUIDITY} untaken highs above / lows below"],
+        *der["legend"],
+    ]
+    return {
+        "markers": wy["markers"],
+        "zones": wy["zones"],
+        "levels": levels,
+        "plan": wy["plan"],
+        "positioning": positioning.positioning(o, ctx),
+        "lines": wy["lines"] + der["lines"],
+        "histos": der["histos"],
+        "legend": legend,
+    }
+
+
 # Bars of lookahead per timeframe: 5m ≈ 4 hours, 15m/1h ≈ half a day/2 days, 4h ≈ 7 days,
 # 1d ≈ 1 month, 1w ≈ a quarter, 1M ≈ a year.
 HORIZON = {"5m": 48, "15m": 48, "1h": 48, "4h": 42, "1d": 30, "1w": 12, "1M": 12}
@@ -734,6 +778,7 @@ LENSES = {
     "derivatives": ("Derivatives & CVD", lens_derivatives),
     "indicators": ("Indicators", lens_indicators),
     "forecast": ("Projection", lens_forecast),
+    "ls": ("L/S", lens_ls),
 }
 
 

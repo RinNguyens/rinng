@@ -197,6 +197,30 @@
       "env": {
         "RINNG_API": "http://127.0.0.1:8044"
       }
+    },
+    {
+      "name": "rinng-ls-api",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": [
+        "run",
+        "rinng",
+        "live",
+        "--port",
+        "8055"
+      ],
+      "port": 8055
+    },
+    {
+      "name": "rinng-ls-ui",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd web && exec ./node_modules/.bin/vite dev --port 3055 --strictPort"
+      ],
+      "port": 3055,
+      "env": {
+        "RINNG_API": "http://127.0.0.1:8055"
+      }
     }
   ]
 }

@@ -141,7 +141,26 @@ export const PRESETS: Array<Preset> = [
     days: 365,
     period: "week",
   },
+  {
+    title: "L/S",
+    hint: mark("Long / Short plan with entry, SL, TP, funding, OI, long/short accounts, CVD"),
+    lens: "ls",
+    tf: "4h",
+    days: 180,
+    period: "week",
+  },
 ]
+
+// Window of the L/S chart per timeframe: the same as GET /api/plan (PLAN_DAYS in
+// src/rinng/service.py), so its plan is the one the multi-timeframe table shows.
+export const LS_DAYS: Record<string, number> = {
+  "5m": 7,
+  "15m": 14,
+  "1h": 60,
+  "4h": 180,
+  "1d": 365,
+  "1w": 1500,
+}
 
 let counter = 0
 export function newId() {

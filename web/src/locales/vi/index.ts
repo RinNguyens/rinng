@@ -2,6 +2,7 @@
 // A key in more than one file must have the same translation (src/lib/i18n.test.ts checks).
 import charts from "./charts"
 import common from "./common"
+import ls from "./ls"
 import makemoney from "./makemoney"
 import site from "./site"
 import terminal from "./terminal"
@@ -11,6 +12,7 @@ export const VI_PARTS: Record<string, Record<string, string>> = {
   common,
   terminal,
   charts,
+  ls,
   wallet,
   makemoney,
   site,
