@@ -27,6 +27,7 @@ import { PlanHud, TradePlanPanel } from "@/components/trade-plan"
 import { defaultShow, setupsToDraw } from "@/lib/plan"
 import type { PlanShow } from "@/lib/plan"
 import { t } from "@/lib/i18n"
+import { localizeChart } from "@/lib/chart-text"
 
 type Props = {
   cfg: PanelCfg
@@ -103,7 +104,7 @@ export function ChartView({
       })
       .then((d) => {
         if (!alive) return
-        setData(d)
+        setData(localizeChart(d))
         setDataKey(reqKey)
         dataCb.current?.(d)
         status.current?.({ loading: false, source: d.source })
