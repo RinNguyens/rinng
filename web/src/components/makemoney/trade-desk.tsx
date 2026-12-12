@@ -3,6 +3,7 @@
 // cone, the open order's entry / TP1 / TP / SL / liquidation and a profit-or-loss shaded area,
 // and markers where orders were opened and closed. Right: the orders, in real time.
 import { useEffect, useMemo, useRef, useState } from "react"
+import type { ReactNode } from "react"
 import {
   BaselineSeries,
   CandlestickSeries,
@@ -31,6 +32,11 @@ import { ago, num, price, tone } from "@/lib/format"
 import { useBarClose, useLiveQuote } from "@/lib/live"
 import { cn } from "@/lib/utils"
 import { ChartTools } from "@/components/chart-tools"
+import { PlanHud } from "@/components/trade-plan"
+import type { PlanSetup, TradePlan } from "@/lib/api"
+import { defaultShow, setupsToDraw } from "@/lib/plan"
+import type { PlanShow } from "@/lib/plan"
+import { PositionOverlay } from "@/lib/position-overlay"
 
 type Candle = {
   time: number
@@ -87,6 +93,7 @@ export type Ind =
   | "rsi"
   | "macd"
   | "projection"
+  | "plan"
 export const INDICATORS: Array<{ id: Ind; label: string; color: string }> = [
   { id: "ema21", label: "EMA 21", color: "#f59e0b" },
   { id: "ema50", label: "EMA 50", color: "#38bdf8" },
@@ -97,6 +104,7 @@ export const INDICATORS: Array<{ id: Ind; label: string; color: string }> = [
   { id: "rsi", label: "RSI", color: "#c084fc" },
   { id: "macd", label: "MACD", color: "#22d3ee" },
   { id: "projection", label: "Projection", color: "#60a5fa" },
+  { id: "plan", label: "Long/Short plan", color: "#26a69a" },
 ]
 const IND_KEY = "rinng.makemoney.indicators"
 const IND_DEFAULT: Record<Ind, boolean> = {
@@ -109,6 +117,7 @@ const IND_DEFAULT: Record<Ind, boolean> = {
   rsi: false,
   macd: false,
   projection: true,
+  plan: true,
 }
 function loadInd(): Record<Ind, boolean> {
   try {
@@ -237,6 +246,34 @@ export function TradeDesk({
     }
   }, [symbol, positions.length])
 
+  // Wyckoff / Elliott LONG / SHORT plan on the desk's timeframe (GET /api/plan), recomputed
+  // server-side when a candle closes.
+  const [plan, setPlan] = useState<TradePlan | null>(null)
+  const [planPick, setPlanPick] = useState<PlanShow | null>(null)
+  useEffect(() => {
+    setPlanPick(null)
+  }, [symbol])
+  useEffect(() => {
+    let alive = true
+    const q = new URLSearchParams({ symbol, exchange, tf })
+    const load = () =>
+      fetch(`/api/plan?${q}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((p: TradePlan | null) => alive && setPlan(p))
+        .catch(() => {})
+    load()
+    const id = setInterval(load, 60_000)
+    return () => {
+      alive = false
+      clearInterval(id)
+    }
+  }, [symbol, tf, rev])
+  const planShow: PlanShow = planPick ?? defaultShow(plan)
+  const planSetups = useMemo(
+    () => (ind.plan ? setupsToDraw(plan, planShow, planPick != null) : []),
+    [plan, planShow, planPick, ind.plan]
+  )
+
   const pos = positions.find((p) => p.symbol === symbol) ?? null
   const odds = pos ? (proj?.orders[String(pos.id)] ?? null) : null
   const cone = pos ? odds?.cone : proj?.flat[symbol]?.cone
@@ -314,6 +351,18 @@ export function TradeDesk({
             trades={mine}
             cone={ind.projection ? (cone ?? null) : null}
             ind={ind}
+            planSetups={planSetups}
+            hud={
+              ind.plan && plan ? (
+                <PlanHud
+                  plan={plan}
+                  symbol={symbol}
+                  exchange={exchange}
+                  show={planShow}
+                  onShow={setPlanPick}
+                />
+              ) : null
+            }
           />
         </div>
         <OrdersPanel
@@ -340,6 +389,8 @@ function Chart({
   trades,
   cone,
   ind,
+  planSetups,
+  hud,
 }: {
   data: Analysis | null
   tick: number | null
@@ -347,6 +398,8 @@ function Chart({
   trades: Array<DeskTrade>
   cone: Cone | null
   ind: Record<Ind, boolean>
+  planSetups: Array<PlanSetup>
+  hud: ReactNode
 }) {
   const host = useRef<HTMLDivElement>(null)
   const h = useRef<{
@@ -357,6 +410,7 @@ function Chart({
     cone: Array<ISeriesApi<"Line">>
     markers: ISeriesMarkersPluginApi<Time>
     lines: Array<IPriceLine>
+    position: PositionOverlay
   } | null>(null)
   const last = useRef<Candle | null>(null)
   const fitted = useRef(false)
@@ -427,7 +481,9 @@ function Chart({
       cone: coneLines,
       markers: createSeriesMarkers(candles, []),
       lines: [],
+      position: new PositionOverlay(-1),
     }
+    candles.attachPrimitive(h.current.position)
     setDrawn({ chart, candles })
     return () => {
       setDrawn(null)
@@ -444,6 +500,7 @@ function Chart({
     const snap = (t: number) => (Math.floor(t / bar) * bar) as Time
     const cs = data.candles.slice(-300)
     x.candles.setData(cs.map((k) => ({ ...k, time: k.time as Time })))
+    x.position.setLast(cs.length - 1)
     last.current = { ...cs[cs.length - 1] }
     const from = cs[0].time
     const tail = (s: Array<Pt>) =>
@@ -676,10 +733,15 @@ function Chart({
     if (!fitted.current) {
       x.chart
         .timeScale()
-        .setVisibleLogicalRange({ from: cs.length - 140, to: cs.length + 30 })
+        .setVisibleLogicalRange({ from: cs.length - 140, to: cs.length + 45 })
       fitted.current = true
     }
   }, [data, pos, trades, cone, ind])
+
+  // Long/Short plan boxes
+  useEffect(() => {
+    h.current?.position.set(planSetups)
+  }, [planSetups, drawn])
 
   // the running candle follows every live tick
   useEffect(() => {
@@ -705,6 +767,7 @@ function Chart({
           autoFib
         />
       ) : null}
+      {hud}
     </div>
   )
 }

@@ -6,10 +6,8 @@ import { useState } from "react"
 import type { PlanSetup, TradePlan } from "@/lib/api"
 import { useLiveQuote } from "@/lib/live"
 import { setupStatus } from "@/lib/plan"
-import type { SetupStatus } from "@/lib/plan"
+import type { PlanShow, SetupStatus } from "@/lib/plan"
 import { cn } from "@/lib/utils"
-
-export type PlanShow = "long" | "short" | "both" | "off"
 
 // Collapsed by default: the chart carries the levels; the panel holds the reasons.
 const OPEN_KEY = "rinng.plan.details"

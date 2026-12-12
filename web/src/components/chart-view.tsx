@@ -24,7 +24,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { ChartTools } from "@/components/chart-tools"
 import { StructureEvents } from "@/components/structure-events"
 import { PlanHud, TradePlanPanel } from "@/components/trade-plan"
-import type { PlanShow } from "@/components/trade-plan"
+import { defaultShow, setupsToDraw } from "@/lib/plan"
+import type { PlanShow } from "@/lib/plan"
 
 type Props = {
   cfg: PanelCfg
@@ -63,19 +64,9 @@ export function ChartView({
   } | null>(null)
   // Which side of the Wyckoff / Elliott plan is drawn; null = follow the plan's bias.
   const [planPick, setPlanPick] = useState<PlanShow | null>(null)
-  const planShow: PlanShow =
-    planPick ??
-    (data?.plan ? (data.plan.bias === "wait" ? "both" : data.plan.bias) : "off")
-  // Until a side is picked, setups that are already invalid or used up stay off the chart
-  // (the status chips still list them).
+  const planShow: PlanShow = planPick ?? defaultShow(data?.plan)
   const planSetups = useMemo(
-    () =>
-      (data?.plan?.setups ?? []).filter(
-        (x) =>
-          (planShow === "both" || x.side === planShow) &&
-          (planPick != null ||
-            (x.status !== "invalid" && x.status !== "extended"))
-      ),
+    () => setupsToDraw(data?.plan, planShow, planPick != null),
     [data, planShow, planPick]
   )
   // SMC structure and Liquidity open zoomed out with the major-swing Fibonacci (0.618) drawn.

@@ -51,6 +51,8 @@ MAX_BARS = 3000
 WARMUP_BARS = 500
 WARMUP_LENSES = ("structure", "liquidity")
 MIN_DAYS, MAX_DAYS = 2, 3000
+# Window of the trading plan per timeframe: recent enough to be about the current swing.
+PLAN_DAYS = {"1m": 2, "5m": 7, "15m": 14, "1h": 60, "4h": 180, "1d": 365, "1w": 1500, "1M": 3000}
 CACHE_SIZE = 256
 MARKET_TTL = 30.0
 NOT_STORED = {"collected": False, "oi_value": None, "oi_chg_24h": None, "ls_ratio": None}
@@ -468,6 +470,16 @@ class Rinng:
 
         key = (lens, sym, exchange, tf, days, period, zigzag, self.stamp(exchange, sym, tf))
         return self.cached(key, build)
+
+    def plan(
+        self, symbol: str = "BTC-USDT-PERP", exchange: str = "binance", tf: str = "5m"
+    ) -> dict:
+        """The Wyckoff / Elliott LONG / SHORT plan alone (rinng.web.wyckoff_plan), on a recent
+        window sized to the timeframe (PLAN_DAYS). Shares the chart cache."""
+        days = PLAN_DAYS.get(tf, 30)
+        out = self.chart("wyckoff", symbol, exchange, tf, days)
+        sym = self.instrument(symbol).id
+        return {"symbol": sym, "exchange": exchange, "tf": tf, "days": days, **out["plan"]}
 
     def recent_candles(
         self, symbol: str, exchange: str = "binance", tf: str = "1h", limit: int = 200

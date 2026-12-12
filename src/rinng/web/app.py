@@ -178,6 +178,14 @@ def create_app(
     ):
         return svc.chart(lens, symbol, exchange, tf, days, period, zigzag)
 
+    @app.get("/api/plan")
+    def plan(
+        symbol: str = Query("BTC-USDT-PERP"),
+        exchange: str = Query("binance"),
+        tf: str = Query("5m"),
+    ):
+        return svc.plan(symbol, exchange, tf)
+
     @app.get("/api/market")
     def market_api(exchange: str = Query("binance")):
         """Every listed USDT perp on `exchange`: price, change, volume, funding (+ stored OI)."""

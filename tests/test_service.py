@@ -119,6 +119,20 @@ def test_summary_on_stored_data_with_a_loose_symbol(svc, no_rest):
     assert svc.summary("BTC-USDT-PERP", "okx") is out  # cached under the canonical id
 
 
+def test_plan_is_the_wyckoff_plan_on_a_recent_window(svc, no_rest):
+    write_curated(DataPaths(svc.settings.data_dir), OHLCV, recent_ohlcv("1h", 24 * 62))
+    out = svc.plan("btc", "binance", "1h")
+    assert (out["tf"], out["days"]) == ("1h", 60)
+    assert out["bias"] in {"long", "short", "wait"} and len(out["votes"]) == 4
+    assert out == {
+        "symbol": "BTC-USDT-PERP",
+        "exchange": "binance",
+        "tf": "1h",
+        "days": 60,
+        **svc.chart("wyckoff", "btc", "binance", "1h", 60)["plan"],
+    }
+
+
 def test_status_reports_the_newest_stored_minute(svc):
     m1 = recent_ohlcv("1m", 30)
     write_curated(DataPaths(svc.settings.data_dir), OHLCV, m1)

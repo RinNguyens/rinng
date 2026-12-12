@@ -98,6 +98,12 @@ export class PositionOverlay implements ISeriesPrimitive<Time> {
     this.request?.()
   }
 
+  // Logical index of the last closed candle (boxes start right of it).
+  setLast(index: number) {
+    this.lastIndex = index
+    this.request?.()
+  }
+
   attached({ chart, series, requestUpdate }: SeriesAttachedParameter<Time>) {
     this.chart = chart
     this.series = series
