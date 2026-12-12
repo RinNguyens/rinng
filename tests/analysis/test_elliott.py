@@ -247,6 +247,23 @@ def test_correction_after_rejects_and_needs_three_pivots():
     assert correction_after(idx, _piv(imp + [300, 362, 320]))["tentative"]
 
 
+def test_corrections_stop_at_the_next_impulse():
+    from rinng.analysis.elliott import correction_after, corrections
+
+    imp = [100, 200, 160, 360, 300, 400]
+    piv = _piv(imp + [300, 362, 200])  # zigzag A-B-C at indices 60, 70, 80
+    first = {"attrs": {"indices": [0, 10, 20, 30, 40, 50]}}
+    own = correction_after(first["attrs"]["indices"], piv)
+    # The next impulse starts where C ends: the A-B-C fits in the gap and is kept.
+    after_c = {"attrs": {"indices": [80, 90, 100, 110, 120, 130]}}
+    assert corrections([first, after_c], piv)[0] == own
+    # The next impulse starts at A: this A-B-C runs into it (its C would share pivots with
+    # the next count), so it is dropped. The last impulse has no limit.
+    at_a = {"attrs": {"indices": [60, 70, 80, 90, 100, 110]}}
+    assert corrections([first, at_a], piv)[0] is None
+    assert corrections([first], piv) == [own]
+
+
 def test_pivots_running_appends_unconfirmed_extreme():
     from rinng.analysis.elliott import pivots
 

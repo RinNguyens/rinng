@@ -457,7 +457,7 @@ def lens_wyckoff(o: pl.DataFrame, ctx: dict) -> dict:
     line = [{"time": ts(times[p[0]]), "value": p[2]} for p in piv]
     cands = elliott.impulse_candidates(o, threshold=zz_threshold, nested=True)
     impulses = elliott.best_impulses(cands)
-    for c in impulses:
+    for c, abc in zip(impulses, elliott.corrections(impulses, piv), strict=True):
         a = c["attrs"]
         up = a["direction"] == "up"
         idx = a["indices"]
@@ -474,7 +474,6 @@ def lens_wyckoff(o: pl.DataFrame, ctx: dict) -> dict:
                     "text": f"5 ({pct}%)" if n == 5 else str(n),
                 }
             )
-        abc = elliott.correction_after(idx, piv)
         if abc is None:
             continue
         names = {"zigzag": "zigzag", "flat": "flat", "expanded_flat": "exp. flat"}

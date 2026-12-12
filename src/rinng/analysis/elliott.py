@@ -451,3 +451,22 @@ def correction_after(
         "score": score,
         "tentative": c_[3] is None or s * (c_[2] - a_[2]) > 0,
     }
+
+
+def corrections(
+    impulses: Sequence[dict[str, Any]], pivot_list: Sequence[tuple[int, str, float, int | None]]
+) -> list[dict[str, Any] | None]:
+    """`correction_after` for each impulse of `best_impulses` (time order), one per impulse.
+
+    A correction must end by the start (P0) of the next impulse in the list; one that runs
+    past it is dropped (None). Otherwise the A-B-C of an old impulse spans the later impulses
+    and several of them end their C on the same pivot. The last impulse has no such limit.
+    """
+    out: list[dict[str, Any] | None] = []
+    for k, imp in enumerate(impulses):
+        abc = correction_after(imp["attrs"]["indices"], pivot_list)
+        if abc is not None and k + 1 < len(impulses):
+            if abc["indices"][-1] > impulses[k + 1]["attrs"]["indices"][0]:
+                abc = None
+        out.append(abc)
+    return out
