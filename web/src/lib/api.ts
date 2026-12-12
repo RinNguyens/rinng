@@ -108,6 +108,40 @@ export type ChartData = {
   legend?: Array<[string, string]>
   forecast?: Projection
   stats?: ProjectionStats | null
+  // Wyckoff / Elliott lens only (src/rinng/web/wyckoff_plan.py).
+  plan?: TradePlan
+}
+
+export type PlanVote = {
+  name: "swings" | "range" | "event" | "elliott"
+  side: "long" | "short" | "neutral"
+  text: string
+}
+export type PlanSetup = {
+  side: "long" | "short"
+  kind: "range" | "breakout" | "fib"
+  basis: string
+  zone: [number, number]
+  entry: number
+  stop: number
+  tp1: number
+  tp2: number
+  rr1: number
+  rr2: number
+  risk_pct: number
+  // in_zone: price inside the entry zone; wait: not there yet (dist = signed move needed);
+  // past_zone: beyond the zone toward the stop; invalid: past the stop; extended: price already
+  // past TP1 without a pullback (the setup is used up).
+  status: "in_zone" | "wait" | "past_zone" | "invalid" | "extended"
+  dist: number | null
+}
+export type TradePlan = {
+  close: number
+  atr: number
+  score: number
+  bias: "long" | "short" | "wait"
+  votes: Array<PlanVote>
+  setups: Array<PlanSetup>
 }
 
 // Live desk (src/rinng/web/desk.py): the 5m chart with every overlay tagged by layer, plus the

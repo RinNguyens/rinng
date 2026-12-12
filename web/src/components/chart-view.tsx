@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import {
   CandlestickSeries,
   HistogramSeries,
@@ -22,6 +22,8 @@ import { live, useBarClose } from "@/lib/live"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ChartTools } from "@/components/chart-tools"
 import { StructureEvents } from "@/components/structure-events"
+import { TradePlanPanel } from "@/components/trade-plan"
+import type { PlanShow } from "@/components/trade-plan"
 
 type Props = {
   cfg: PanelCfg
@@ -56,7 +58,25 @@ export function ChartView({
   const [drawn, setDrawn] = useState<{
     chart: IChartApi
     candles: ISeriesApi<"Candlestick">
+    overlay: RinngOverlay
   } | null>(null)
+  // Which side of the Wyckoff / Elliott plan is drawn; null = follow the plan's bias.
+  const [planPick, setPlanPick] = useState<PlanShow | null>(null)
+  const planShow: PlanShow =
+    planPick ??
+    (data?.plan ? (data.plan.bias === "wait" ? "both" : data.plan.bias) : "off")
+  const shown = useMemo(() => {
+    if (!data?.plan) return data
+    const keep = (layer?: string) =>
+      !layer?.startsWith("plan-") ||
+      planShow === "both" ||
+      layer === `plan-${planShow}`
+    return {
+      ...data,
+      zones: data.zones?.filter((z) => keep(z.layer)),
+      levels: data.levels?.filter((l) => keep(l.layer)),
+    }
+  }, [data, planShow])
   // SMC structure and Liquidity open zoomed out with the major-swing Fibonacci (0.618) drawn.
   const wide = cfg.lens === "structure" || cfg.lens === "liquidity"
   useBarClose(symbol, exchange, cfg.tf, () => setReload((n) => n + 1))
@@ -103,7 +123,13 @@ export function ChartView({
   // A new lens/timeframe/instrument starts from the default view.
   useEffect(() => {
     view.current = null
+    setPlanPick(null)
   }, [cfg.lens, cfg.tf, cfg.days, cfg.period, cfg.zigzag, symbol, exchange])
+
+  // Plan side toggled: redraw the overlay only, not the whole chart.
+  useEffect(() => {
+    if (drawn && shown) drawn.overlay.set(shown)
+  }, [drawn, shown])
 
   useEffect(() => {
     const el = host.current
@@ -215,6 +241,12 @@ export function ChartView({
       chart
         .timeScale()
         .setVisibleLogicalRange({ from: n - 3 * h, to: n + h + 4 })
+    } else if (data.plan) {
+      // Room on the right for the plan's entry zones and stop / target labels.
+      const n = data.candles.length
+      chart
+        .timeScale()
+        .setVisibleLogicalRange({ from: -2, to: n + Math.max(15, n * 0.15) })
     } else if (wide) {
       // whole window plus room on the right for the Fibonacci labels
       const n = data.candles.length
@@ -224,7 +256,7 @@ export function ChartView({
     } else {
       chart.timeScale().fitContent()
     }
-    setDrawn({ chart, candles })
+    setDrawn({ chart, candles, overlay })
     // Running candle from /ws/live, drawn translucent until it closes and the lens reloads.
     const lastClosed = times[times.length - 1] ?? 0
     const translucent = (b: { open: number; close: number }) =>
@@ -346,6 +378,9 @@ export function ChartView({
       </div>
       {cfg.lens === "structure" && data ? (
         <StructureEvents data={data} />
+      ) : null}
+      {data?.plan && !hideStrip ? (
+        <TradePlanPanel plan={data.plan} show={planShow} onShow={setPlanPick} />
       ) : null}
     </div>
   )

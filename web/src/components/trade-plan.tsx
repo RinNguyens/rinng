@@ -1,0 +1,257 @@
+// Under the Wyckoff / Elliott chart: the LONG / SHORT plan from the lens (src/rinng/web/
+// wyckoff_plan.py): a bias from four readings, then one setup per side with entry zone, stop,
+// targets and reward:risk. The chosen side's zone and levels are drawn on the chart.
+import { useState } from "react"
+import type { PlanSetup, TradePlan } from "@/lib/api"
+import { cn } from "@/lib/utils"
+
+export type PlanShow = "long" | "short" | "both" | "off"
+
+const OPEN_KEY = "rinng.plan.open"
+
+const px = (v: number) =>
+  v.toLocaleString("en-US", {
+    maximumFractionDigits: v >= 100 ? 1 : v >= 1 ? 4 : 6,
+  })
+const signed = (v: number, digits = 1) =>
+  `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(digits)}%`
+
+const SIDE_TEXT = {
+  long: "text-emerald-500",
+  short: "text-red-500",
+  neutral: "text-muted-foreground",
+  wait: "text-amber-500",
+} as const
+
+const VOTE_NAME = {
+  swings: "Swings",
+  range: "Range",
+  event: "Event",
+  elliott: "Elliott",
+} as const
+
+const KIND = {
+  range: "range",
+  breakout: "breakout retest",
+  fib: "Fib pullback",
+}
+
+function status(s: PlanSetup) {
+  switch (s.status) {
+    case "in_zone":
+      return { text: "price is in the entry zone", cls: SIDE_TEXT[s.side] }
+    case "wait":
+      return {
+        text: `wait: needs ${signed(s.dist ?? 0)} to reach the zone`,
+        cls: "text-amber-500",
+      }
+    case "past_zone":
+      return {
+        text: `past the zone (${signed(s.dist ?? 0)} back), stop still holds`,
+        cls: "text-amber-500",
+      }
+    case "extended":
+      return {
+        text: "used up: price already past TP1, no pullback",
+        cls: "text-muted-foreground",
+      }
+    default:
+      return {
+        text: "invalid: price is past the stop",
+        cls: "text-muted-foreground",
+      }
+  }
+}
+
+function SetupCard({
+  s,
+  close,
+  active,
+  onPick,
+}: {
+  s: PlanSetup
+  close: number
+  active: boolean
+  onPick: () => void
+}) {
+  const long = s.side === "long"
+  const st = status(s)
+  const move = (p: number) => signed((p - close) / close)
+  return (
+    <button
+      type="button"
+      onClick={onPick}
+      aria-pressed={active}
+      className={cn(
+        "grid gap-0.5 rounded-lg border px-2.5 py-1.5 text-left transition-colors hover:bg-muted/60",
+        active
+          ? long
+            ? "border-emerald-500/50 bg-emerald-500/5"
+            : "border-red-500/50 bg-red-500/5"
+          : "border-foreground/10",
+        (s.status === "invalid" || s.status === "extended") && "opacity-60"
+      )}
+    >
+      <span className="flex items-baseline gap-1.5">
+        <b className={SIDE_TEXT[s.side]}>{long ? "▲ LONG" : "▼ SHORT"}</b>
+        <span className="text-muted-foreground">{KIND[s.kind]}</span>
+        <span className={cn("ml-auto", st.cls)}>{st.text}</span>
+      </span>
+      <span className="truncate text-muted-foreground" title={s.basis}>
+        {s.basis}
+      </span>
+      <span className="grid grid-cols-[auto_1fr_auto] gap-x-2 font-mono">
+        <span className="text-muted-foreground">Entry</span>
+        <span className="text-foreground">
+          {px(s.zone[0])} – {px(s.zone[1])}
+        </span>
+        <span className="text-muted-foreground">mid {px(s.entry)}</span>
+        <span className="text-muted-foreground">SL</span>
+        <span className="text-foreground">{px(s.stop)}</span>
+        <span className="text-muted-foreground">
+          risk {(s.risk_pct * 100).toFixed(1)}%
+        </span>
+        <span className="text-muted-foreground">TP1</span>
+        <span className="text-foreground">
+          {px(s.tp1)}{" "}
+          <span className="text-muted-foreground">({move(s.tp1)} now)</span>
+        </span>
+        <span className={s.rr1 >= 1.5 ? SIDE_TEXT[s.side] : "text-amber-500"}>
+          R:R {s.rr1.toFixed(1)}
+        </span>
+        <span className="text-muted-foreground">TP2</span>
+        <span className="text-foreground">
+          {px(s.tp2)}{" "}
+          <span className="text-muted-foreground">({move(s.tp2)} now)</span>
+        </span>
+        <span className={s.rr2 >= 1.5 ? SIDE_TEXT[s.side] : "text-amber-500"}>
+          R:R {s.rr2.toFixed(1)}
+        </span>
+      </span>
+    </button>
+  )
+}
+
+export function TradePlanPanel({
+  plan,
+  show,
+  onShow,
+}: {
+  plan: TradePlan
+  show: PlanShow
+  onShow: (s: PlanShow) => void
+}) {
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem(OPEN_KEY) !== "0"
+    } catch {
+      return true
+    }
+  })
+  const toggle = () =>
+    setOpen((v) => {
+      try {
+        localStorage.setItem(OPEN_KEY, v ? "0" : "1")
+      } catch {
+        /* no storage */
+      }
+      return !v
+    })
+  const bias = plan.bias
+  const total = plan.votes.length
+  return (
+    <div className="max-h-[45%] min-h-10 shrink-0 overflow-y-auto border-t px-3 py-1.5 text-[11px]">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onClick={toggle}
+          aria-expanded={open}
+          className="mr-1 inline-flex items-center gap-1 font-medium hover:text-foreground"
+        >
+          <span
+            className={cn(
+              "inline-block text-muted-foreground transition-transform",
+              open && "rotate-90"
+            )}
+          >
+            ▸
+          </span>
+          Long / Short plan
+        </button>
+        <span
+          className={cn(
+            "rounded px-1.5 py-0.5 font-heading font-semibold",
+            bias === "long" && "bg-emerald-500/15 text-emerald-500",
+            bias === "short" && "bg-red-500/15 text-red-500",
+            bias === "wait" && "bg-amber-500/15 text-amber-500"
+          )}
+          title="Sum of the four readings: ≥ +2 long, ≤ −2 short, otherwise wait"
+        >
+          {bias === "wait" ? "WAIT" : bias.toUpperCase()}{" "}
+          {plan.score > 0 ? "+" : ""}
+          {plan.score}/{total}
+        </span>
+        <span className="text-muted-foreground">
+          close {px(plan.close)} · ATR {px(plan.atr)} (
+          {((plan.atr / plan.close) * 100).toFixed(2)}%)
+        </span>
+        <span className="ml-auto inline-flex items-center gap-0.5">
+          <span className="mr-1 text-muted-foreground">on chart</span>
+          {(["long", "short", "both", "off"] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => onShow(k)}
+              aria-pressed={show === k}
+              className={cn(
+                "rounded px-1.5 py-0.5 text-muted-foreground capitalize hover:bg-muted",
+                show === k && "bg-muted text-foreground",
+                k === "long" && "text-emerald-500",
+                k === "short" && "text-red-500"
+              )}
+            >
+              {k}
+            </button>
+          ))}
+        </span>
+      </div>
+      {open ? (
+        <>
+          <ul className="mt-1 grid gap-x-4 gap-y-0.5 sm:grid-cols-2">
+            {plan.votes.map((v) => (
+              <li key={v.name} className="flex min-w-0 gap-1.5">
+                <span className={cn("w-3 shrink-0", SIDE_TEXT[v.side])}>
+                  {v.side === "long" ? "▲" : v.side === "short" ? "▼" : "•"}
+                </span>
+                <span className="w-12 shrink-0 text-muted-foreground">
+                  {VOTE_NAME[v.name]}
+                </span>
+                <span
+                  className="min-w-0 truncate text-foreground/80"
+                  title={v.text}
+                >
+                  {v.text}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-1.5 grid gap-1.5 sm:grid-cols-2">
+            {plan.setups.map((s) => (
+              <SetupCard
+                key={s.side}
+                s={s}
+                close={plan.close}
+                active={show === s.side || show === "both"}
+                onPick={() => onShow(show === s.side ? "both" : s.side)}
+              />
+            ))}
+          </div>
+          <p className="mt-1 text-muted-foreground">
+            Rules on closed candles; Wyckoff / Elliott edges are unverified. A
+            plan to check, not advice: size the position from the stop.
+          </p>
+        </>
+      ) : null}
+    </div>
+  )
+}

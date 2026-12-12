@@ -31,6 +31,7 @@ from rinng.analysis import (
     wyckoff,
 )
 from rinng.analysis.structure import swing_table
+from rinng.web import wyckoff_plan
 
 BULL, BEAR, POC, GREY, PURPLE, BLUE = (
     "#26a69a",
@@ -431,7 +432,8 @@ def lens_wyckoff(o: pl.DataFrame, ctx: dict) -> dict:
             }
         )
     zones = []
-    for e in wyckoff.trading_ranges(o).to_dicts():
+    ranges = wyckoff.trading_ranges(o)
+    for e in ranges.to_dicts():
         if e["kind"] == "trading_range":
             zones.append(_zone(e, BLUE, "range", "light"))
         else:
@@ -448,12 +450,14 @@ def lens_wyckoff(o: pl.DataFrame, ctx: dict) -> dict:
                     "_px": low[i] if up else high[i],
                 }
             )
+    events = list(wy)
     markers = _merge_clusters(wy, gap=WYCKOFF_CLUSTER_BARS)
     zz_threshold = zigzag_threshold(ctx.get("zigzag"), ctx.get("tf"))
     piv = elliott.pivots(o, threshold=zz_threshold, running=True)
     line = [{"time": ts(times[p[0]]), "value": p[2]} for p in piv]
     cands = elliott.impulse_candidates(o, threshold=zz_threshold, nested=True)
-    for c in elliott.best_impulses(cands):
+    impulses = elliott.best_impulses(cands)
+    for c in impulses:
         a = c["attrs"]
         up = a["direction"] == "up"
         idx = a["indices"]
@@ -493,9 +497,13 @@ def lens_wyckoff(o: pl.DataFrame, ctx: dict) -> dict:
                 }
             )
     markers.sort(key=lambda m: m["time"])
+    trade = wyckoff_plan.plan(o, piv, impulses, ranges, events)
+    plan_zones, plan_levels = wyckoff_plan.overlays(trade, ts(times[max(0, len(times) - 20)]))
     return {
         "markers": markers,
-        "zones": zones,
+        "zones": zones + plan_zones,
+        "levels": plan_levels,
+        "plan": trade,
         "lines": [{"name": "zigzag", "color": PURPLE, "pane": 0, "data": line}],
         "legend": [
             [BULL, "SC: selling climax; spring"],
