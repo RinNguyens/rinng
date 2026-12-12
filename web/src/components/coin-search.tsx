@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/command"
 import { api } from "@/lib/api"
 import type { Instrument } from "@/lib/api"
+import { t } from "@/lib/i18n"
 
 const RECENT_KEY = "rinng.recent.v1"
 
@@ -44,7 +45,7 @@ function Row({ inst }: { inst: Instrument }) {
       <span className="ml-auto flex items-center gap-1">
         {inst.configured ? (
           <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
-            watchlist
+            {t("watchlist")}
           </span>
         ) : null}
         {inst.binance ? <VenueIcon id="binance" size={14} /> : null}
@@ -97,14 +98,14 @@ export function CoinSearch({
       return
     }
     setLoading(true)
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       api
         .instruments(q)
         .then(setResults)
         .catch(() => setResults([]))
         .finally(() => setLoading(false))
     }, 180)
-    return () => clearTimeout(t)
+    return () => clearTimeout(timer)
   }, [query])
 
   const pick = (inst: Instrument) => {
@@ -125,7 +126,7 @@ export function CoinSearch({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label={`Instrument: ${value.base}. Search coins`}
+        aria-label={t("Instrument: {coin}. Search coins", { coin: value.base })}
         className="inline-flex h-7 items-center gap-1.5 rounded-4xl border border-input bg-input/30 pr-1.5 pl-2 text-xs font-medium transition-colors hover:bg-input/50"
       >
         <CoinIcon symbol={value.icon ?? value.base} size={16} />
@@ -138,12 +139,12 @@ export function CoinSearch({
       <CommandDialog
         open={open}
         onOpenChange={setOpen}
-        title="Search coins"
-        description="Any USDT perpetual listed on Binance or OKX"
+        title={t("Search coins")}
+        description={t("Any USDT perpetual listed on Binance or OKX")}
       >
         <Command shouldFilter={false}>
           <CommandInput
-            placeholder="Search any coin: XRP, DOGE, PEPE…"
+            placeholder={t("Search any coin: XRP, DOGE, PEPE…")}
             value={query}
             onValueChange={setQuery}
           />
@@ -151,10 +152,10 @@ export function CoinSearch({
             {query.trim() ? (
               <>
                 <CommandEmpty>
-                  {loading ? "Searching…" : "No USDT perpetual matches."}
+                  {loading ? t("Searching…") : t("No USDT perpetual matches.")}
                 </CommandEmpty>
                 {results.length ? (
-                  <CommandGroup heading="Binance & OKX perpetuals">
+                  <CommandGroup heading={t("Binance & OKX perpetuals")}>
                     {results.map((inst) => (
                       <CommandItem
                         key={inst.id}
@@ -169,7 +170,7 @@ export function CoinSearch({
               </>
             ) : (
               <>
-                <CommandGroup heading="Watchlist">
+                <CommandGroup heading={t("Watchlist")}>
                   {watchlist.map((inst) => (
                     <CommandItem
                       key={inst.id}
@@ -181,7 +182,7 @@ export function CoinSearch({
                   ))}
                 </CommandGroup>
                 {recentOther.length ? (
-                  <CommandGroup heading="Recent">
+                  <CommandGroup heading={t("Recent")}>
                     {recentOther.map((inst) => (
                       <CommandItem
                         key={inst.id}

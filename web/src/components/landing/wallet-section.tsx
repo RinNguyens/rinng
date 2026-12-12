@@ -3,6 +3,7 @@ import { createPublicClient, getAddress, http } from "viem"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { ArrowLeft01Icon, ArrowRight01Icon, ArrowUpRight01Icon, Loading03Icon, Search01Icon, Wallet01Icon } from "@hugeicons/core-free-icons"
 import { tokenPrices, usd } from "@/lib/defi"
+import { mark, t } from "@/lib/i18n"
 import type { Price } from "@/lib/defi"
 import { scanWallet } from "@/lib/scan"
 import type { Finding, ScanResult, Severity } from "@/lib/scan"
@@ -35,12 +36,14 @@ const STATUS_TEXT: Record<RouteStatus, string> = {
 }
 
 const ACCOUNT: Record<ScanResult["account"]["type"], string> = {
-  eoa: "A plain account (EOA): one private key controls it.",
-  delegated: "An account running EIP-7702 delegated code.",
-  safe: "A Safe multisig.",
-  contract: "A smart contract account.",
-  unknown: "The account type could not be read.",
+  eoa: mark("A plain account (EOA): one private key controls it."),
+  delegated: mark("An account running EIP-7702 delegated code."),
+  safe: mark("A Safe multisig."),
+  contract: mark("A smart contract account."),
+  unknown: mark("The account type could not be read."),
 }
+
+const SEV_LABEL: Record<Severity, string> = { high: mark("High"), medium: mark("Medium"), low: mark("Low") }
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`
 
@@ -99,7 +102,7 @@ export function WalletSection({
     : report
       ? chainVerdicts(report, score)
       : plan.map((_, i) => (!step ? "idle" : i === 0 ? "ok" : i < reached ? "done" : i === reached ? "active" : "idle"))
-  const routeSteps = plan.map((st, i) => ({ title: st.title, body: st.body, status: statuses[i] }))
+  const routeSteps = plan.map((st, i) => ({ title: t(st.title), body: t(st.body), status: statuses[i] }))
   const sel = Math.min(selected, plan.length - 1)
 
   // "use my wallet": fill the field once the wallet answers
@@ -133,7 +136,7 @@ export function WalletSection({
     const fam = target.family
     try {
       if (fam === "evm") {
-        setStep("Reading the account")
+        setStep(mark("Reading the account"))
         const owner = getAddress(detected.address)
         const chainId = target.chainId!
         const client = createPublicClient({ transport: http(target.rpc, { retryCount: 2, batch: { batchSize: 20 } }) })
@@ -141,7 +144,7 @@ export function WalletSection({
         setResult(r)
         setScanned({ address: owner, net: key })
         const tokens = r.findings.filter((f) => f.kind === "erc20" || f.kind === "permit2").map((f) => f.token!)
-        setStep("Pricing what is at risk")
+        setStep(mark("Pricing what is at risk"))
         setPrices(await tokenPrices(chainId, tokens).catch(() => new Map()))
       } else {
         setStep(PLANS[fam][0].title)
@@ -171,13 +174,12 @@ export function WalletSection({
         <div>
           {label}
           <h2 id="wallet-h" className={`mt-6 ${h2Class}`}>
-            A read-only check of any wallet, on any of its chains
+            {t("A read-only check of any wallet, on any of its chains")}
           </h2>
           <p className="mt-6 max-w-[440px] text-[15px] leading-[1.6] text-[#444]">
-            Paste any address your wallet shows: EVM, Tron, Solana, Bitcoin or Stellar. rinng picks the network
-            from the address, reads who can move the funds (approvals, delegates, signers, EIP-7702) and the traps
-            planted around it (dust, look-alike addresses), then grades the exposure. Nothing to connect, nothing
-            to sign.
+            {t(
+              "Paste any address your wallet shows: EVM, Tron, Solana, Bitcoin or Stellar. rinng picks the network from the address, reads who can move the funds (approvals, delegates, signers, EIP-7702) and the traps planted around it (dust, look-alike addresses), then grades the exposure. Nothing to connect, nothing to sign."
+            )}
           </p>
         </div>
 
@@ -185,7 +187,7 @@ export function WalletSection({
           <div className="grid gap-3 sm:grid-cols-[170px_1fr]">
             <div>
               <label htmlFor="wc-chain" className="font-mono text-[10px] tracking-widest text-[#666] uppercase">
-                Network
+                {t("Network")}
               </label>
               <div className="mt-1.5">
                 <NetworkPicker id="wc-chain" value={netKey} onChange={setNetKey} />
@@ -193,7 +195,7 @@ export function WalletSection({
             </div>
             <div>
               <label htmlFor="wc-address" className="font-mono text-[10px] tracking-widest text-[#666] uppercase">
-                Wallet address
+                {t("Wallet address")}
               </label>
               <input
                 id="wc-address"
@@ -213,7 +215,7 @@ export function WalletSection({
               />
               {fieldError && (
                 <p id="wc-address-err" className="mt-1.5 text-[12px] text-[#b3261e]">
-                  {fieldError}
+                  {t(fieldError)}
                 </p>
               )}
             </div>
@@ -233,7 +235,7 @@ export function WalletSection({
                 aria-hidden="true"
               />
               <span className="relative z-10 text-[15px] font-medium transition-colors duration-500 group-hover:text-[#111]">
-                {step ? "Checking" : "Check this wallet"}
+                {step ? t("Checking") : t("Check this wallet")}
               </span>
             </button>
             {w.installed && (
@@ -246,14 +248,17 @@ export function WalletSection({
                 className="group inline-flex min-h-12 cursor-pointer items-center gap-2 text-[15px] font-medium text-[#111] underline decoration-black/25 decoration-1 underline-offset-[6px] transition-colors duration-300 hover:decoration-black active:scale-[0.985]"
               >
                 <HugeiconsIcon icon={Wallet01Icon} size={16} strokeWidth={1.5} aria-hidden="true" />
-                {w.address ? `Use ${short(w.address)}` : "Use my wallet, read-only"}
+                {w.address ? t("Use {address}", { address: short(w.address) }) : t("Use my wallet, read-only")}
               </button>
             )}
           </div>
           <p className="text-[12px] leading-[1.6] text-[#666]">
             {net.family === "evm"
-              ? `The address is read through ${SOURCE.evm(net.name)}; token prices come from DefiLlama, which sees only token contracts. The last 200,000 blocks are scanned.`
-              : `The address is read through ${SOURCE[net.family](net.name)}, with no key and no signature.`}
+              ? t(
+                  "The address is read through {source}; token prices come from DefiLlama, which sees only token contracts. The last 200,000 blocks are scanned.",
+                  { source: SOURCE.evm(net.name) }
+                )
+              : t("The address is read through {source}, with no key and no signature.", { source: SOURCE[net.family](net.name) })}
           </p>
         </form>
       </div>
@@ -261,7 +266,10 @@ export function WalletSection({
       {/* the result frame: the seven-card deck, then the grade and findings */}
       <div className="flex flex-col overflow-hidden rounded-xl border border-[#1f1f1f] bg-[#0d0d0d] text-[#e6e6e6] shadow-[0_30px_60px_-30px_rgba(0,0,0,0.45)] md:col-span-7" data-visual>
         <div className="flex min-h-11 items-center justify-between gap-4 border-b border-[#222] px-5 py-1 font-mono text-[11px] text-[#9a9a9a]">
-          <span>wallet check · {scanned && scannedNet ? `${short(scanned.address)} on ${scannedNet.name}` : net.name}</span>
+          <span>
+            {t("wallet check")} ·{" "}
+            {scanned && scannedNet ? t("{address} on {network}", { address: short(scanned.address), network: scannedNet.name }) : net.name}
+          </span>
           {(result || report) && scanned && scannedNet && (
             <a
               href={scannedNet.explorer.url(scanned.address)}
@@ -269,7 +277,9 @@ export function WalletSection({
               rel="noreferrer"
               className="inline-flex min-h-11 items-center gap-1.5 text-[#cfcfcf] transition-colors duration-150 hover:text-white"
             >
-              {scannedNet.family === "evm" ? "Revoke on" : "Open in"} {scannedNet.explorer.name}
+              {scannedNet.family === "evm"
+                ? t("Revoke on {explorer}", { explorer: scannedNet.explorer.name })
+                : t("Open in {explorer}", { explorer: scannedNet.explorer.name })}
               <HugeiconsIcon icon={ArrowUpRight01Icon} size={13} aria-hidden="true" />
             </a>
           )}
@@ -282,7 +292,7 @@ export function WalletSection({
         <ol className="sr-only">
           {plan.map((st, i) => (
             <li key={st.title}>
-              {st.title}: {STATUS_WORD[statuses[i]]}
+              {t(st.title)}: {t(STATUS_WORD[statuses[i]])}
             </li>
           ))}
         </ol>
@@ -294,16 +304,16 @@ export function WalletSection({
               <span className="mr-2 font-mono text-[11px] text-[#9a9a9a]">
                 {String(sel + 1).padStart(2, "0")} / {String(plan.length).padStart(2, "0")}
               </span>
-              <span className="font-medium text-white">{plan[sel].title}</span>
+              <span className="font-medium text-white">{t(plan[sel].title)}</span>
               <span className={`ml-3 font-mono text-[11px] tracking-wider uppercase ${STATUS_TEXT[statuses[sel]]}`}>
-                {STATUS_WORD[statuses[sel]]}
+                {t(STATUS_WORD[statuses[sel]])}
               </span>
             </p>
             <button
               type="button"
               onClick={() => setSelected((i) => Math.max(0, i - 1))}
               disabled={sel === 0}
-              aria-label="Previous step"
+              aria-label={t("Previous step")}
               className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#333] text-[#cfcfcf] transition-colors duration-150 hover:border-[#888] hover:text-white disabled:cursor-default disabled:opacity-30"
             >
               <HugeiconsIcon icon={ArrowLeft01Icon} size={16} aria-hidden="true" />
@@ -312,7 +322,7 @@ export function WalletSection({
               type="button"
               onClick={() => setSelected((i) => Math.min(plan.length - 1, i + 1))}
               disabled={sel === plan.length - 1}
-              aria-label="Next step"
+              aria-label={t("Next step")}
               className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#333] text-[#cfcfcf] transition-colors duration-150 hover:border-[#888] hover:text-white disabled:cursor-default disabled:opacity-30"
             >
               <HugeiconsIcon icon={ArrowRight01Icon} size={16} aria-hidden="true" />
@@ -321,10 +331,10 @@ export function WalletSection({
           <div className="max-h-[300px] overflow-y-auto px-5 pt-2 pb-5 text-[13px] leading-[1.6] text-[#d6d6d6]">
             {error ? (
               <p className="text-[#ffb4ab]">
-                The node refused the scan: {error}.{" "}
+                {t("The node refused the scan: {error}.", { error })}{" "}
                 {net.family === "solana"
-                  ? "Solana is read through rinng\u2019s server (Solana\u2019s public RPC refuses browsers): make sure `rinng web` is running, then try again."
-                  : "Try again in a minute, or pick another network."}
+                  ? t("Solana is read through rinng\u2019s server (Solana\u2019s public RPC refuses browsers): make sure `rinng web` is running, then try again.")
+                  : t("Try again in a minute, or pick another network.")}
               </p>
             ) : result ? (
               <StepDetail index={sel} result={result} score={score} counts={counts} network={scannedNet?.name ?? net.name} />
@@ -332,12 +342,12 @@ export function WalletSection({
               <ChainStepDetail index={sel} report={report} score={score} counts={counts} />
             ) : (
               <p className="text-[#b0b0b0]">
-                {plan[sel].body}{" "}
+                {t(plan[sel].body)}{" "}
                 {statuses[sel] === "active" && step ? <span className="inline-flex items-center gap-1.5 align-middle font-mono text-[11px] text-progress">
                     <HugeiconsIcon icon={Loading03Icon} size={12} strokeWidth={2} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                    {step}
+                    {t(step)}
                   </span> : null}
-                {!step && "Paste an address and press Check this wallet: the route fills in, step by step."}
+                {!step && t("Paste an address and press Check this wallet: the route fills in, step by step.")}
               </p>
             )}
           </div>
@@ -356,7 +366,7 @@ function FindingList({ items, empty }: { items: Array<Finding>; empty: string })
           <span className="mt-0.5"><SevPill severity={f.severity} /></span>
           <div className="min-w-0">
             <p className="truncate text-[14px] font-medium text-white">
-              {f.kind === "delegation" ? "Delegation" : (f.symbol ?? (f.token ? short(f.token) : f.kind))}
+              {f.kind === "delegation" ? t("Delegation") : (f.symbol ?? (f.token ? short(f.token) : f.kind))}
               <span className="ml-2 font-mono text-[11px] text-[#9a9a9a]">→ {f.label ?? short(f.spender)}</span>
             </p>
             <p className="mt-0.5 text-[12px] leading-[1.5] text-[#9a9a9a]">{f.note}</p>
@@ -364,7 +374,7 @@ function FindingList({ items, empty }: { items: Array<Finding>; empty: string })
           <span className="font-mono text-[11px] text-[#cfcfcf]">{amountOf(f)}</span>
         </li>
       ))}
-      {items.length > 10 && <li className="py-2 font-mono text-[11px] text-[#9a9a9a]">+ {items.length - 10} more on revoke.cash</li>}
+      {items.length > 10 && <li className="py-2 font-mono text-[11px] text-[#9a9a9a]">{t("+ {n} more on revoke.cash", { n: items.length - 10 })}</li>}
     </ul>
   )
 }
@@ -385,39 +395,52 @@ function StepDetail({
   const of = (...kinds: Array<Finding["kind"]>) => result.findings.filter((f) => kinds.includes(f.kind))
   switch (index) {
     case 0:
-      return <p>No key and no signature: every call was a public read through dRPC&rsquo;s {network} node.</p>
+      return <p>{t("No key and no signature: every call was a public read through dRPC’s {network} node.", { network })}</p>
     case 1:
       return (
         <div className="space-y-2">
-          <p>{ACCOUNT[result.account.type]}{result.account.type === "safe" ? ` ${result.account.threshold} of ${result.account.owners.length} signers.` : ""}</p>
-          <FindingList items={of("delegation")} empty="No EIP-7702 delegation on this account." />
+          <p>
+            {t(ACCOUNT[result.account.type])}
+            {result.account.type === "safe"
+              ? ` ${t("{threshold} of {owners} signers.", { threshold: result.account.threshold, owners: result.account.owners.length })}`
+              : ""}
+          </p>
+          <FindingList items={of("delegation")} empty={t("No EIP-7702 delegation on this account.")} />
         </div>
       )
     case 2:
-      return <FindingList items={of("erc20", "nft")} empty="No open ERC-20 allowances or NFT operators in the scanned window." />
+      return <FindingList items={of("erc20", "nft")} empty={t("No open ERC-20 allowances or NFT operators in the scanned window.")} />
     case 3:
-      return <FindingList items={of("permit2")} empty="No live Permit2 allowances." />
+      return <FindingList items={of("permit2")} empty={t("No live Permit2 allowances.")} />
     case 4:
       return result.poisoning.suspects.length ? (
         <ul className="divide-y divide-[#1f1f1f]">
           {result.poisoning.suspects.slice(0, 8).map((p) => (
             <li key={p.address} className="py-2.5">
-              <span className="font-mono text-white">{short(p.address)}</span> imitates{" "}
+              <span className="font-mono text-white">{short(p.address)}</span> {t("imitates")}{" "}
               <span className="font-mono text-white">{short(p.imitates)}</span>
-              <span className="text-[#9a9a9a]"> · planted {p.planted}×{p.zeroValue ? `, ${p.zeroValue} zero-value` : ""}</span>
+              <span className="text-[#9a9a9a]">
+                {" "}
+                · {t("planted {n}×", { n: p.planted })}
+                {p.zeroValue ? t(", {n} zero-value", { n: p.zeroValue }) : ""}
+              </span>
             </li>
           ))}
         </ul>
       ) : (
-        <p>No look-alike addresses in the transfer history ({result.poisoning.counterparties.length} real counterparties checked).</p>
+        <p>
+          {t("No look-alike addresses in the transfer history ({n} real counterparties checked).", {
+            n: result.poisoning.counterparties.length,
+          })}
+        </p>
       )
     case 5:
       return (
         <div className="space-y-2">
           <p>
             {result.complete
-              ? "Every source was read in full, then each allowance was re-read on-chain today."
-              : "Part of the history could not be read from the public node, so the score is provisional."}
+              ? t("Every source was read in full, then each allowance was re-read on-chain today.")
+              : t("Part of the history could not be read from the public node, so the score is provisional.")}
           </p>
           <ul className="grid gap-x-6 gap-y-1 font-mono text-[11px] sm:grid-cols-2">
             {Object.entries(result.coverage).map(([k, v]) => (
@@ -435,7 +458,7 @@ function StepDetail({
 }
 
 function ScorePanel({ score, counts }: { score: Score | null; counts: Record<Severity, number> | undefined }) {
-  if (!score) return <p className="text-[#9a9a9a]">Pricing what is at risk…</p>
+  if (!score) return <p className="text-[#9a9a9a]">{t("Pricing what is at risk…")}</p>
   return (
         <div className="space-y-3">
           <div className="flex flex-wrap items-end justify-between gap-4">
@@ -447,20 +470,20 @@ function ScorePanel({ score, counts }: { score: Score | null; counts: Record<Sev
                   <span className="text-[#777]">/100</span>
                 </p>
                 <p className="font-mono text-[10px] tracking-widest text-[#9a9a9a] uppercase">
-                  {score.provisional ? "Provisional" : "Exposure score"}
+                  {score.provisional ? t("Provisional") : t("Exposure score")}
                 </p>
               </div>
             </div>
             <dl className="flex gap-5 font-mono text-[11px] uppercase">
               {(["high", "medium", "low"] as const).map((sv) => (
                 <div key={sv}>
-                  <dt className="tracking-widest text-[#9a9a9a]">{sv}</dt>
+                  <dt className="tracking-widest text-[#9a9a9a]">{t(SEV_LABEL[sv])}</dt>
                   <dd className="mt-1 text-[18px] text-white tabular-nums">{counts?.[sv] ?? 0}</dd>
                 </div>
               ))}
               {score.usdAtRisk > 0 && (
                 <div>
-                  <dt className="tracking-widest text-[#9a9a9a]">at risk</dt>
+                  <dt className="tracking-widest text-[#9a9a9a]">{t("At risk")}</dt>
                   <dd className="mt-1 text-[18px] text-white tabular-nums">{usd(score.usdAtRisk)}</dd>
                 </div>
               )}
@@ -493,7 +516,7 @@ function ChainFindings({ items }: { items: Array<ChainFinding> }) {
           <span className="font-mono text-[11px] text-[#cfcfcf]">{f.amount ?? ""}</span>
         </li>
       ))}
-      {items.length > 10 && <li className="py-2 font-mono text-[11px] text-[#9a9a9a]">+ {items.length - 10} more</li>}
+      {items.length > 10 && <li className="py-2 font-mono text-[11px] text-[#9a9a9a]">{t("+ {n} more", { n: items.length - 10 })}</li>}
     </ul>
   )
 }
@@ -509,13 +532,14 @@ function ChainStepDetail({
   score: Score | null
   counts: Record<Severity, number> | undefined
 }) {
-  if (index === 0) return <p>No key and no signature: every call was a public read through {SOURCE[report.family]("")}.</p>
+  if (index === 0)
+    return <p>{t("No key and no signature: every call was a public read through {source}.", { source: SOURCE[report.family]("") })}</p>
   if (index > report.sections.length) return <ScorePanel score={score} counts={counts} />
   const section = report.sections[index - 1]
   return (
     <div className="space-y-2">
       {section.summary && <p>{section.summary}</p>}
-      {!section.complete && <p className="text-sev-medium">Part of this could not be read from the public source, so the score is provisional.</p>}
+      {!section.complete && <p className="text-sev-medium">{t("Part of this could not be read from the public source, so the score is provisional.")}</p>}
       {section.findings.length > 0 && <ChainFindings items={section.findings} />}
     </div>
   )

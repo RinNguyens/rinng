@@ -14,6 +14,7 @@ import { amountOf, stepOf } from "@/lib/wallet-steps"
 import { combineScores, fingerprint, pool, rememberScan, scanFailure } from "@/lib/wallet-scan"
 import type { PlanRow } from "@/lib/wallet-scan"
 import { browserStore } from "@/lib/terminal-nav"
+import { mark, t } from "@/lib/i18n"
 import { makeSnap, pushSnap, readWallets, storageWorks, writeWallets } from "@/lib/wallet-store"
 import type { Snap } from "@/lib/wallet-store"
 
@@ -43,6 +44,7 @@ export type Row = PlanRow & {
 }
 export type Found = { fp: string; severity: Severity }
 
+/** `label` is the English progress label (it is matched by stepOf): show it with t(label). */
 type Step = (label: string, reached: number) => void
 const firstLine = (e: unknown) => (e instanceof Error ? e.message : String(e)).split("\n")[0]
 
@@ -55,7 +57,7 @@ export async function runScan(address: string, net: string, onStep?: Step): Prom
   if (target.family === "evm") {
     const owner = getAddress(d.address)
     const client = createPublicClient({ transport: http(target.rpc, { retryCount: 2, batch: { batchSize: 20 } }) })
-    onStep?.("Reading the account", 1)
+    onStep?.(mark("Reading the account"), 1)
     const result = await scanWallet(client, owner, {
       lookback: LOOKBACK,
       chainId: target.chainId!,
@@ -63,7 +65,7 @@ export async function runScan(address: string, net: string, onStep?: Step): Prom
     })
     rememberScan(owner, key, result)
     const tokens = result.findings.filter((f) => f.kind === "erc20" || f.kind === "permit2").map((f) => f.token!)
-    onStep?.("Pricing what is at risk", stepOf("Pricing what is at risk"))
+    onStep?.(mark("Pricing what is at risk"), stepOf("Pricing what is at risk"))
     const priced = await tokenPrices(target.chainId, tokens).then(
       (prices) => ({ prices, pricesFailed: false }),
       () => ({ prices: new Map<string, Price>(), pricesFailed: true })
@@ -86,7 +88,7 @@ export async function runNets(
   const keys = net === EVM_ALL ? NETWORKS.filter((n) => n.family === "evm").map((n) => n.key) : [net]
   if (net === EVM_ALL) {
     const d = detectAddress(address)
-    if (!d.ok || d.family !== "evm") throw new Error("All EVM needs a 0x… address.")
+    if (!d.ok || d.family !== "evm") throw new Error(t("All EVM needs a 0x… address."))
   }
   return pool(keys, CONCURRENCY, async (k) => {
     h.onRow?.({ net: k, status: "running" })
@@ -123,7 +125,8 @@ export const foundOf = (o: Outcome): Array<Found> =>
   o.result
     ? rowsOf(o).map((r) => ({ fp: r.fp, severity: r.severity }))
     : (o.report?.sections ?? []).flatMap((s) =>
-        s.findings.map((f) => ({ fp: fingerprint(o.net, { kind: s.title, spender: f.title }), severity: f.severity }))
+        // section titles and finding ids are English whatever the UI language, so saved fingerprints still match
+        s.findings.map((f) => ({ fp: fingerprint(o.net, { kind: s.title, spender: f.id ?? f.title }), severity: f.severity }))
       )
 
 /** One score for the outcomes, provisional when the scan was partial; null when there are none. */

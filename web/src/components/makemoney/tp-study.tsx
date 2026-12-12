@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { ago, num, pct, tone } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { postJson } from "@/lib/http"
+import { t } from "@/lib/i18n"
 
 type CurvePt = {
   tp_r: number
@@ -95,21 +96,24 @@ export function TpStudy() {
     <div className="grid gap-3 rounded-lg border p-3">
       <div className="flex flex-wrap items-center gap-2">
         <div>
-          <div className="text-sm font-medium">Take-profit study</div>
+          <div className="text-sm font-medium">{t("Take-profit study")}</div>
           <div className="text-xs text-muted-foreground">
             {st
-              ? `Live exits: ${exitName(st.current)} · ${st.current.tf} ${st.current.mode}`
+              ? t("Live exits: {exits} · {tf} {mode}", {
+                  exits: exitName(st.current),
+                  tf: st.current.tf,
+                  mode: st.current.mode,
+                })
               : "…"}
-            {st?.auto && ` · re-runs every ${st.every_h}h`}
+            {st?.auto && ` · ${t("re-runs every {h}h", { h: st.every_h })}`}
             {st?.next &&
-              ` · next ${new Date(st.next * 1000).toLocaleTimeString(
-                undefined,
-                {
+              ` · ${t("next {time}", {
+                time: new Date(st.next * 1000).toLocaleTimeString(undefined, {
                   hour: "2-digit",
                   minute: "2-digit",
                   hour12: false,
-                }
-              )}`}
+                }),
+              })}`}
           </div>
         </div>
         <Button
@@ -118,12 +122,12 @@ export function TpStudy() {
           onClick={run}
           disabled={st?.running}
         >
-          {st?.running ? "Studying…" : "Find take-profit now"}
+          {st?.running ? t("Studying…") : t("Find take-profit now")}
         </Button>
       </div>
 
       {!s && !st?.running && (
-        <p className="text-sm text-muted-foreground">No study yet.</p>
+        <p className="text-sm text-muted-foreground">{t("No study yet.")}</p>
       )}
       {s && (
         <>
@@ -134,19 +138,23 @@ export function TpStudy() {
           </div>
           <div>
             <div className="mb-1 text-xs text-muted-foreground">
-              Full simulator on the unseen part (
-              {new Date(s.cut * 1000).toLocaleDateString()} → now) and on the
-              whole {s.days} days
+              {t(
+                "Full simulator on the unseen part ({from} → now) and on the whole {days} days",
+                {
+                  from: new Date(s.cut * 1000).toLocaleDateString(),
+                  days: s.days,
+                }
+              )}
             </div>
             <table className="w-full text-sm whitespace-nowrap [&_td]:px-1.5 [&_td]:py-1 [&_th]:px-1.5 [&_th]:font-normal">
               <thead className="text-left text-xs text-muted-foreground">
                 <tr>
-                  <th>Exits</th>
-                  <th className="text-right">Trades</th>
-                  <th className="text-right">Win</th>
+                  <th>{t("Exits")}</th>
+                  <th className="text-right">{t("Trades")}</th>
+                  <th className="text-right">{t("Win")}</th>
                   <th className="text-right">PF</th>
-                  <th className="text-right">Unseen</th>
-                  <th className="text-right">Whole</th>
+                  <th className="text-right">{t("Unseen")}</th>
+                  <th className="text-right">{t("Whole")}</th>
                 </tr>
               </thead>
               <tbody className="font-mono tabular-nums">
@@ -161,9 +169,9 @@ export function TpStudy() {
                   >
                     <td className="font-sans">
                       {c.name === "current"
-                        ? `current (${exitName(c)})`
+                        ? t("current ({exits})", { exits: exitName(c) })
                         : c.name}
-                      {s.pick?.name === c.name && " ← best"}
+                      {s.pick?.name === c.name && ` ← ${t("best")}`}
                     </td>
                     <td className="text-right">{c.test.trades}</td>
                     <td className="text-right">
@@ -205,7 +213,7 @@ export function TpStudy() {
           {st.studies.length > 1 && (
             <div>
               <div className="mb-1 text-xs text-muted-foreground">
-                Earlier runs
+                {t("Earlier runs")}
               </div>
               <ul className="grid gap-0.5 text-xs">
                 {st.studies.slice(1, 8).map((x) => (
@@ -214,12 +222,14 @@ export function TpStudy() {
                       {ago(x.t)}
                     </span>
                     <span>
-                      best {x.best_train ? `${x.best_train.tp_r}R` : "–"}
+                      {t("best")} {x.best_train ? `${x.best_train.tp_r}R` : "–"}
                     </span>
                     <span className={tone(x.best_on_test?.expectancy_r ?? 0)}>
-                      unseen{" "}
+                      {t("unseen")}{" "}
                       {x.best_on_test
-                        ? `${num(x.best_on_test.expectancy_r, 3)}R/trade`
+                        ? t("{n}R/trade", {
+                            n: num(x.best_on_test.expectancy_r, 3),
+                          })
                         : "–"}
                     </span>
                     <span
@@ -227,7 +237,7 @@ export function TpStudy() {
                         x.adopt ? "text-emerald-500" : "text-muted-foreground"
                       }
                     >
-                      {x.adopt ? "adopted" : "kept"}
+                      {x.adopt ? t("adopted") : t("kept")}
                     </span>
                   </li>
                 ))}
@@ -242,8 +252,8 @@ export function TpStudy() {
 
 function Verdict({ s }: { s: Study }) {
   const b = s.best_train
-  const t = s.best_on_test
-  const positive = (t?.expectancy_r ?? -1) > 0
+  const u = s.best_on_test
+  const positive = (u?.expectancy_r ?? -1) > 0
   return (
     <div
       className={cn(
@@ -255,28 +265,44 @@ function Verdict({ s }: { s: Study }) {
             : "bg-red-500/10"
       )}
     >
-      {b && t ? (
+      {b && u ? (
         <>
-          <b>Best take-profit: {b.tp_r}R</b> · hit {num(b.hit_rate, 0)}% ·{" "}
-          {num(b.expectancy_r, 3)}R/trade where it was picked,{" "}
-          <span className={tone(t.expectancy_r)}>
-            {num(t.expectancy_r, 3)}R/trade
+          <b>{t("Best take-profit: {r}R", { r: b.tp_r })}</b> ·{" "}
+          {t("hit {p}% · {n}R/trade where it was picked,", {
+            p: num(b.hit_rate, 0),
+            n: num(b.expectancy_r, 3),
+          })}{" "}
+          <span className={tone(u.expectancy_r)}>
+            {t("{n}R/trade", { n: num(u.expectancy_r, 3) })}
           </span>{" "}
-          on data it never saw.{" "}
+          {t("on data it never saw.")}{" "}
           {s.adopt
-            ? `Adopted: the live exits are now ${s.pick ? exitName(s.pick) : ""}.`
+            ? t("Adopted: the live exits are now {exits}.", {
+                exits: s.pick ? exitName(s.pick) : "",
+              })
             : positive
-              ? "Positive on unseen data but did not pass every check, so the live exits stay."
-              : "No take-profit makes this entry profitable after costs: the entries are what need work, not the TP."}
+              ? t(
+                  "Positive on unseen data but did not pass every check, so the live exits stay."
+                )
+              : t(
+                  "No take-profit makes this entry profitable after costs: the entries are what need work, not the TP."
+                )}
         </>
       ) : (
-        "Not enough signals to study."
+        t("Not enough signals to study.")
       )}
       <div className="mt-1 text-xs text-muted-foreground">
-        {s.signals_train + s.signals_test} signals ({s.signals_train} to pick,{" "}
-        {s.signals_test} unseen) · {num(s.stop_rate, 0)}% hit the stop · median
-        best move {s.mfe_median != null ? `${num(s.mfe_median, 2)}R` : "–"} ·{" "}
-        {ago(s.t)} ({s.trigger})
+        {t(
+          "{n} signals ({pick} to pick, {unseen} unseen) · {stop}% hit the stop · median best move {mfe}",
+          {
+            n: s.signals_train + s.signals_test,
+            pick: s.signals_train,
+            unseen: s.signals_test,
+            stop: num(s.stop_rate, 0),
+            mfe: s.mfe_median != null ? `${num(s.mfe_median, 2)}R` : "–",
+          }
+        )}{" "}
+        · {ago(s.t)} ({s.trigger})
       </div>
     </div>
   )
@@ -308,9 +334,9 @@ function CurveChart({ s }: { s: Study }) {
   return (
     <div>
       <div className="mb-1 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-        <span>Net R per trade by take-profit (costs included)</span>
-        <span className="text-sky-400">— picked on</span>
-        <span className="text-amber-400">— unseen</span>
+        <span>{t("Net R per trade by take-profit (costs included)")}</span>
+        <span className="text-sky-400">— {t("picked on")}</span>
+        <span className="text-amber-400">— {t("unseen")}</span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="h-52 w-full">
         <line
@@ -350,7 +376,7 @@ function CurveChart({ s }: { s: Study }) {
           y={16}
           className="fill-muted-foreground text-[9px]"
         >
-          current
+          {t("current")}
         </text>
         {best != null && (
           <>
@@ -366,7 +392,7 @@ function CurveChart({ s }: { s: Study }) {
               y={28}
               className="fill-emerald-500 text-[9px]"
             >
-              best {best}R
+              {t("best {r}R", { r: best })}
             </text>
           </>
         )}
@@ -392,8 +418,11 @@ function CurveChart({ s }: { s: Study }) {
             className="fill-sky-400"
           >
             <title>
-              TP {r.tp_r}R · {num(r.expectancy_r, 3)}R/trade · hit{" "}
-              {num(r.hit_rate, 0)}%
+              {t("TP {tp}R · {n}R/trade · hit {p}%", {
+                tp: r.tp_r,
+                n: num(r.expectancy_r, 3),
+                p: num(r.hit_rate, 0),
+              })}
             </title>
           </circle>
         ))}
@@ -410,14 +439,14 @@ function MfeHist({ s }: { s: Study }) {
   return (
     <div>
       <div className="mb-1 text-xs text-muted-foreground">
-        How far price went for us before the stop (best move, in R)
+        {t("How far price went for us before the stop (best move, in R)")}
       </div>
       <div className="flex h-40 items-end gap-1">
         {s.mfe_hist.map((v, i) => (
           <div
             key={i}
             className="flex h-full flex-1 flex-col items-center justify-end gap-1"
-            title={`${label(i)}: ${v} signals`}
+            title={t("{range}: {n} signals", { range: label(i), n: v })}
           >
             <span className="font-mono text-[9px] text-muted-foreground">
               {num((v / total) * 100, 0)}%

@@ -4,6 +4,7 @@
 import { useState } from "react"
 import type { ChartData } from "@/lib/api"
 import { cn } from "@/lib/utils"
+import { mark, t } from "@/lib/i18n"
 
 const RED = "#ef5350"
 const GREEN = "#26a69a"
@@ -17,8 +18,8 @@ type Ev = {
   ref: number | null
 }
 
-const day = (t: number) =>
-  new Date(t * 1000).toLocaleDateString("en-GB", {
+const day = (at: number) =>
+  new Date(at * 1000).toLocaleDateString("en-GB", {
     day: "2-digit",
     month: "short",
     year: "2-digit",
@@ -33,10 +34,10 @@ const sideOf = (color: string): Side | null =>
   color === RED ? "bear" : color === GREEN ? "bull" : null
 
 const SWINGS: Record<string, [Side, string, "high" | "low"]> = {
-  HH: ["bull", "Higher high", "high"],
-  HL: ["bull", "Higher low", "low"],
-  LH: ["bear", "Lower high", "high"],
-  LL: ["bear", "Lower low", "low"],
+  HH: ["bull", mark("Higher high"), "high"],
+  HL: ["bull", mark("Higher low"), "low"],
+  LH: ["bear", mark("Lower high"), "high"],
+  LL: ["bear", mark("Lower low"), "low"],
 }
 
 export function structureEvents(data: ChartData): Array<Ev> {
@@ -44,18 +45,22 @@ export function structureEvents(data: ChartData): Array<Ev> {
   const byTime = new Map(data.candles.map((c) => [c.time, c]))
   for (const l of data.levels ?? []) {
     const side = sideOf(l.color)
-    const t = l.t1 ?? l.t0
-    if (!side || !l.label || t == null) continue
+    const at = l.t1 ?? l.t0
+    if (!side || !l.label || at == null) continue
     const bull = side === "bull"
+    const vars = { label: l.label, price: px(l.price) }
+    const choch = l.label === "CHoCH"
     out.push({
-      t,
+      t: at,
       side,
-      kind: `${bull ? "Bullish" : "Bearish"} ${l.label}`,
-      text: `closed ${bull ? "above" : "below"} ${px(l.price)}: ${
-        l.label === "CHoCH"
-          ? `trend turned ${bull ? "up" : "down"}`
-          : `${bull ? "uptrend" : "downtrend"} continues`
-      }`,
+      kind: bull ? t("Bullish {label}", vars) : t("Bearish {label}", vars),
+      text: bull
+        ? choch
+          ? t("closed above {price}: trend turned up", vars)
+          : t("closed above {price}: uptrend continues", vars)
+        : choch
+          ? t("closed below {price}: trend turned down", vars)
+          : t("closed below {price}: downtrend continues", vars),
       ref: l.price,
     })
   }
@@ -67,8 +72,14 @@ export function structureEvents(data: ChartData): Array<Ev> {
     out.push({
       t: z.t0,
       side,
-      kind: `${side === "bull" ? "Bullish" : "Bearish"} ${z.label}`,
-      text: `${side === "bull" ? "demand" : "supply"} ${px(lo)} – ${px(hi)}`,
+      kind:
+        side === "bull"
+          ? t("Bullish {label}", { label: z.label })
+          : t("Bearish {label}", { label: z.label }),
+      text:
+        side === "bull"
+          ? t("demand {lo} – {hi}", { lo: px(lo), hi: px(hi) })
+          : t("supply {lo} – {hi}", { lo: px(lo), hi: px(hi) }),
       ref: side === "bull" ? hi : lo,
     })
   }
@@ -80,8 +91,8 @@ export function structureEvents(data: ChartData): Array<Ev> {
     out.push({
       t: m.time,
       side: s[0],
-      kind: s[1],
-      text: p == null ? "" : `at ${px(p)}`,
+      kind: t(s[1]),
+      text: p == null ? "" : t("at {price}", { price: px(p) }),
       ref: p,
     })
   }
@@ -91,9 +102,9 @@ export function structureEvents(data: ChartData): Array<Ev> {
 const OPEN_KEY = "rinng.structure-events.open"
 
 const FILTERS: Array<[Side | "all", string]> = [
-  ["all", "All"],
-  ["bull", "▲ Bullish"],
-  ["bear", "▼ Bearish"],
+  ["all", mark("All")],
+  ["bull", mark("▲ Bullish")],
+  ["bear", mark("▼ Bearish")],
 ]
 
 export function StructureEvents({ data }: { data: ChartData }) {
@@ -135,7 +146,7 @@ export function StructureEvents({ data }: { data: ChartData }) {
           >
             ▸
           </span>
-          Structure events
+          {t("Structure events")}
         </button>
         {FILTERS.map(([k, label]) => (
           <button
@@ -152,15 +163,17 @@ export function StructureEvents({ data }: { data: ChartData }) {
               k === "bear" && "text-red-500"
             )}
           >
-            {label} {k === "all" ? all.length : n(k)}
+            {t(label)} {k === "all" ? all.length : n(k)}
           </button>
         ))}
         {open ? (
-          <span className="ml-auto text-muted-foreground">newest first</span>
+          <span className="ml-auto text-muted-foreground">
+            {t("newest first")}
+          </span>
         ) : null}
       </div>
       {!open ? null : evs.length === 0 ? (
-        <p className="text-muted-foreground">No event in this window.</p>
+        <p className="text-muted-foreground">{t("No event in this window.")}</p>
       ) : (
         <ul className="grid gap-0.5 font-mono">
           {evs.map((e, i) => {
@@ -183,8 +196,9 @@ export function StructureEvents({ data }: { data: ChartData }) {
                 </span>
                 {d == null ? null : (
                   <span className="shrink-0">
-                    now {d >= 0 ? "+" : ""}
-                    {d.toFixed(1)}%
+                    {t("now {move}", {
+                      move: `${d >= 0 ? "+" : ""}${d.toFixed(1)}%`,
+                    })}
                   </span>
                 )}
               </li>

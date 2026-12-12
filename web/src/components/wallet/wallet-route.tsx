@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { mark, t } from "@/lib/i18n"
 
 /* The wallet check's seven steps as one route drawn top to bottom on a canvas.
    A spine links the steps; every step that is done turns green, node and spine alike, with a
@@ -8,17 +9,18 @@ import { useEffect, useRef, useState } from "react"
    a keyboard or a screen reader can pick a step. Draws only while something moves. */
 
 export type RouteStatus = "idle" | "active" | "done" | "ok" | "warn" | "danger"
+/** `title` and `body` are shown as they are: pass them translated. */
 export type RouteStep = { title: string; body: string; status: RouteStatus }
 
 const GREEN = "74,222,128"
 const BLUE = "91,124,255"
 const TAG: Record<RouteStatus, { word: string; rgb: string }> = {
-  idle: { word: "WAITING", rgb: "130,130,130" },
-  active: { word: "CHECKING", rgb: BLUE },
-  done: { word: "DONE", rgb: GREEN },
-  ok: { word: "PASS", rgb: GREEN },
-  warn: { word: "REVIEW", rgb: "242,201,76" },
-  danger: { word: "RISK", rgb: "255,92,77" },
+  idle: { word: mark("WAITING"), rgb: "130,130,130" },
+  active: { word: mark("CHECKING"), rgb: BLUE },
+  done: { word: mark("DONE"), rgb: GREEN },
+  ok: { word: mark("PASS"), rgb: GREEN },
+  warn: { word: mark("REVIEW"), rgb: "242,201,76" },
+  danger: { word: mark("RISK"), rgb: "255,92,77" },
 }
 const complete = (s: RouteStatus) => s === "done" || s === "ok" || s === "warn" || s === "danger"
 
@@ -102,17 +104,19 @@ export function WalletRoute({
     }
     const fit = (text: string, max: number) => {
       if (ctx.measureText(text).width <= max) return text
-      let t = text
-      while (t.length > 1 && ctx.measureText(`${t}…`).width > max) t = t.slice(0, -1)
-      return `${t}…`
+      let cut = text
+      while (cut.length > 1 && ctx.measureText(`${cut}…`).width > max) cut = cut.slice(0, -1)
+      return `${cut}…`
     }
+    // the verdict words in the current language
+    const word = Object.fromEntries(Object.entries(TAG).map(([k, v]) => [k, t(v.word)])) as Record<RouteStatus, string>
     const font = (px: number, weight: number, mono = false) =>
       `${weight} ${px}px ${mono ? '"JetBrains Mono", ui-monospace, monospace' : '"Instrument Sans", ui-sans-serif, system-ui, sans-serif'}`
 
-    const draw = (t: number) => {
+    const draw = (now: number) => {
       const { steps: list, selected: sel, running: run, reduced: red, hover } = props.current
-      const dt = Math.min(0.05, (t - last) / 1000)
-      last = t
+      const dt = Math.min(0.05, (now - last) / 1000)
+      last = now
       const still = red
       const active = list.findIndex((s) => s.status === "active")
       let done = 0
@@ -174,7 +178,7 @@ export function WalletRoute({
         const from = rows[active - 1].cy
         const to = rows[active].cy
         for (let k = 0; k < 3; k++) {
-          const p = ((t / 900 + k / 3) % 1)
+          const p = ((now / 900 + k / 3) % 1)
           const y = from + (to - from) * p
           const tail = ctx.createLinearGradient(SPINE_X, y - 14, SPINE_X, y)
           tail.addColorStop(0, `rgba(${BLUE},0)`)
@@ -220,7 +224,7 @@ export function WalletRoute({
           ctx.save()
           rounded(CARD_X, r.top, cardW, r.h, rad)
           ctx.clip()
-          const sx = CARD_X + (((t * 0.00035) % 1.4) - 0.2) * cardW
+          const sx = CARD_X + (((now * 0.00035) % 1.4) - 0.2) * cardW
           const sheen = ctx.createLinearGradient(sx - 80, 0, sx + 80, 0)
           sheen.addColorStop(0, `rgba(${BLUE},0)`)
           sheen.addColorStop(0.5, "rgba(170,190,255,0.14)")
@@ -249,7 +253,8 @@ export function WalletRoute({
         ctx.font = font(10, 700, true)
         // a checking step spins a loading ring in front of its word instead of animating dots
         const spin = isActive && !still
-        const tw = ctx.measureText("CHECKING").width + 16 + 14
+        // every tag is as wide as the widest word, so the column stays put as verdicts change
+        const tw = Math.max(...Object.values(word).map((w) => ctx.measureText(w).width)) + 16 + 14
         const tx = CARD_X + cardW - 12 - tw
         rounded(tx, r.cy - 11, tw, 22, 11)
         ctx.fillStyle = `rgba(${tag.rgb},0.14)`
@@ -259,7 +264,7 @@ export function WalletRoute({
         ctx.textAlign = "center"
         if (spin) {
           const sx = tx + 8 + 5
-          const a = (t / 160) % (Math.PI * 2)
+          const a = (now / 160) % (Math.PI * 2)
           ctx.save()
           ctx.lineWidth = 1.6
           ctx.lineCap = "round"
@@ -272,8 +277,8 @@ export function WalletRoute({
           ctx.arc(sx, r.cy, 4.5, a, a + Math.PI * 1.2)
           ctx.stroke()
           ctx.restore()
-          ctx.fillText(tag.word, tx + 14 + (tw - 14) / 2, r.cy + 0.5)
-        } else ctx.fillText(tag.word, tx + tw / 2, r.cy + 0.5)
+          ctx.fillText(word[s.status], tx + 14 + (tw - 14) / 2, r.cy + 0.5)
+        } else ctx.fillText(word[s.status], tx + tw / 2, r.cy + 0.5)
         ctx.textAlign = "left"
 
         // number, title, and the body when the row has room
@@ -295,13 +300,13 @@ export function WalletRoute({
         // the node on the spine
         const nr = 11
         if (isActive && !still) {
-          const pulse = (t % 1400) / 1400
+          const pulse = (now % 1400) / 1400
           ctx.strokeStyle = `rgba(${BLUE},${0.5 * (1 - pulse)})`
           ctx.lineWidth = 1.5
           ctx.beginPath()
           ctx.arc(SPINE_X, r.cy, nr + 2 + pulse * 12, 0, Math.PI * 2)
           ctx.stroke()
-          const a = (t / 600) % (Math.PI * 2)
+          const a = (now / 600) % (Math.PI * 2)
           ctx.strokeStyle = `rgb(${BLUE})`
           ctx.lineWidth = 2
           ctx.beginPath()
@@ -352,9 +357,9 @@ export function WalletRoute({
       return moving || (active >= 0 && run && !still)
     }
 
-    const loop = (t: number) => {
+    const loop = (now: number) => {
       frame = 0
-      const keep = draw(t)
+      const keep = draw(now)
       if (keep && visible) frame = requestAnimationFrame(loop)
     }
     const start = () => {
@@ -394,7 +399,7 @@ export function WalletRoute({
           onMouseEnter={() => hover(i)}
           onMouseLeave={() => hover(-1)}
           aria-pressed={i === selected}
-          aria-label={`Step ${i + 1}, ${steps[i].title}: ${TAG[steps[i].status].word.toLowerCase()}`}
+          aria-label={t("Step {n}, {title}: {status}", { n: i + 1, title: steps[i].title, status: t(TAG[steps[i].status].word).toLowerCase() })}
           className="absolute cursor-pointer rounded-[10px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5b7cff]"
           style={{ top: r.top, height: r.h, left: SPINE_X - 14, right: 10 }}
         />

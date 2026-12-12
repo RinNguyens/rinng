@@ -8,6 +8,7 @@ import { money, planJson, planMarkdown, readRevoke, revokePlan, verifyState, wri
 import type { RevokeMap } from "@/lib/wallet-scan"
 import { explorerUrl } from "@/components/wallet/findings-table"
 import type { Row } from "@/components/wallet/use-scan"
+import { mark, t } from "@/lib/i18n"
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`
 
@@ -62,8 +63,8 @@ export function RevokePlan({
   }
 
   return (
-    <section aria-label="Revoke plan" className="rounded-2xl border border-border bg-card p-4">
-      <h3 className="font-heading text-sm">Revoke plan</h3>
+    <section aria-label={t("Revoke plan")} className="rounded-2xl border border-border bg-card p-4">
+      <h3 className="font-heading text-sm">{t("Revoke plan")}</h3>
       <ol className="mt-3 flex flex-col gap-2">
         {items.map((r, i) => {
           const st = state(r)
@@ -71,14 +72,18 @@ export function RevokePlan({
           return (
             <li key={r.fp} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
               <label className="flex min-w-0 flex-1 items-center gap-2">
-                <input type="checkbox" checked={done} onChange={() => toggle(r.fp)} aria-label="I revoked this" className="size-4 accent-current" />
+                <input type="checkbox" checked={done} onChange={() => toggle(r.fp)} aria-label={t("I revoked this")} className="size-4 accent-current" />
                 <span className="text-muted-foreground tabular-nums">{i + 1}</span>
                 <span className={done ? "text-muted-foreground line-through" : ""}>
-                  Revoke {r.symbol ?? KINDS[r.kind] ?? r.kind} → {r.label ?? short(r.spender)} on {networkOf(r.net).name}
+                  {t("Revoke {what} → {spender} on {network}", {
+                    what: r.symbol ?? t(KINDS[r.kind] ?? r.kind),
+                    spender: r.label ?? short(r.spender),
+                    network: networkOf(r.net).name,
+                  })}
                 </span>
               </label>
-              {st === "verified" && <span className="text-xs text-pass">Verified</span>}
-              {st === "still-live" && <span className="text-xs text-sev-medium">Still live</span>}
+              {st === "verified" && <span className="text-xs text-pass">{t("Verified")}</span>}
+              {st === "still-live" && <span className="text-xs text-sev-medium">{t("Still live")}</span>}
               <span className="tabular-nums">{money(r.usd)}</span>
               <a href={explorerUrl(r)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground">
                 revoke.cash <HugeiconsIcon icon={ArrowUpRight01Icon} size={12} />
@@ -90,16 +95,16 @@ export function RevokePlan({
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" disabled={running} onClick={onVerify}>
           {running && <HugeiconsIcon icon={Loading03Icon} className="animate-spin motion-reduce:animate-none" />}
-          Re-scan to verify
+          {t("Re-scan to verify")}
         </Button>
         <span className="ml-auto flex gap-2">
           <Button variant="ghost" size="sm" onClick={copy}>
             <HugeiconsIcon icon={copied === "ok" ? Tick02Icon : copied === "fail" ? Cancel01Icon : Copy01Icon} />
-            {copied === "ok" ? "Copied" : copied === "fail" ? "Copy failed" : "Copy as Markdown"}
+            {copied === "ok" ? t("Copied") : copied === "fail" ? t("Copy failed") : t("Copy as Markdown")}
           </Button>
           <Button variant="ghost" size="sm" onClick={download}>
             <HugeiconsIcon icon={Download01Icon} />
-            Download JSON
+            {t("Download JSON")}
           </Button>
         </span>
       </div>
@@ -107,4 +112,5 @@ export function RevokePlan({
   )
 }
 
-const KINDS: Partial<Record<string, string>> = { nft: "NFT approval", delegation: "7702 delegate" }
+// English (mark): shown with t()
+const KINDS: Partial<Record<string, string>> = { nft: mark("NFT approval"), delegation: mark("7702 delegate") }

@@ -14,6 +14,7 @@ import {
   NetworkTron,
 } from "@web3icons/react"
 import { NETWORKS, networkOf } from "@/lib/chains"
+import { mark, t } from "@/lib/i18n"
 
 /* The wallet check's network picker: every chain with its logo, EVM chains (one 0x address for
    all of them) first, then the chains that have addresses of their own. */
@@ -51,10 +52,13 @@ export function NetworkIcon({ id, size = 20 }: { id: string; size?: number }) {
 
 const GROUPS = [
   {
-    label: "EVM · one 0x address",
+    label: mark("EVM · one 0x address"),
     items: NETWORKS.filter((n) => n.family === "evm"),
   },
-  { label: "Other chains", items: NETWORKS.filter((n) => n.family !== "evm") },
+  {
+    label: mark("Other chains"),
+    items: NETWORKS.filter((n) => n.family !== "evm"),
+  },
 ]
 
 export function NetworkPicker({
@@ -101,7 +105,7 @@ export function NetworkPicker({
                   }
                 >
                   <Select.GroupLabel className="px-2.5 pt-1.5 pb-1 font-mono text-[10px] tracking-widest text-[#888] uppercase">
-                    {g.label}
+                    {t(g.label)}
                   </Select.GroupLabel>
                   {g.items.map((n) => (
                     <Select.Item

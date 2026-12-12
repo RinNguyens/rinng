@@ -25,6 +25,7 @@ import { browserStore } from "@/lib/terminal-nav"
 import { PRESETS, fromPreset } from "@/lib/workspaces"
 import type { PanelCfg } from "@/lib/workspaces"
 import { cn } from "@/lib/utils"
+import { t } from "@/lib/i18n"
 
 // ----------------------------------------------------------------- shared blocks
 
@@ -216,7 +217,7 @@ export function Dashboard({
                 type="button"
                 aria-pressed={watched}
                 aria-label={
-                  watched ? "Remove from watchlist" : "Add to watchlist"
+                  watched ? t("Remove from watchlist") : t("Add to watchlist")
                 }
                 onClick={() => setStarred(toggleStarred(browserStore(), symbol))}
                 className={cn(
@@ -238,7 +239,7 @@ export function Dashboard({
                 {exchange === "okx" ? "OKX" : "Binance"}
               </Badge>
               <span className="ml-auto font-heading">
-                1H candle closed {ago(p.time + 3600)}
+                {t("1H candle closed {ago}", { ago: ago(p.time + 3600) })}
               </span>
             </div>
             <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
@@ -252,15 +253,15 @@ export function Dashboard({
             </div>
             <Sparkline values={p.spark} />
             <div className="flex justify-between font-heading text-[11px] text-muted-foreground">
-              <span>24h low {price(p.low_24h)}</span>
-              <span>24h high {price(p.high_24h)}</span>
+              <span>{t("24h low {price}", { price: price(p.low_24h) })}</span>
+              <span>{t("24h high {price}", { price: price(p.high_24h) })}</span>
             </div>
           </CardContent>
         </Card>
 
         <Stat
           className="md:col-span-2 xl:col-span-2"
-          label="Funding (per 8h)"
+          label={t("Funding (per 8h)")}
           value={
             <span className={tone(fundingPct)}>
               {fundingPct != null ? `${num(fundingPct, 4)}%` : "—"}
@@ -270,23 +271,30 @@ export function Dashboard({
             d.funding ? (
               <>
                 <div>
-                  {liveFunding != null ? "predicted · " : "last settled · "}
+                  {liveFunding != null ? t("predicted") : t("last settled")}
+                  {" · "}
                   <FundingCountdown />
                 </div>
-                <div>≈ {pct((fundingPct ?? 0) * 3 * 365, 1)} / year</div>
-                <div>7d avg {num(d.funding.avg_7d_pct, 4)}%</div>
+                <div>
+                  {t("≈ {pct} / year", {
+                    pct: pct((fundingPct ?? 0) * 3 * 365, 1),
+                  })}
+                </div>
+                <div>
+                  {t("7d avg {pct}%", { pct: num(d.funding.avg_7d_pct, 4) })}
+                </div>
                 <div className="pt-1 text-[11px] leading-snug">
-                  Positive: longs pay shorts.
+                  {t("Positive: longs pay shorts.")}
                 </div>
               </>
             ) : (
-              "no data"
+              t("no data")
             )
           }
         />
         <Stat
           className="md:col-span-2 xl:col-span-2"
-          label="Open interest"
+          label={t("Open interest")}
           value={d.oi ? `${num(d.oi.base)} ${base}` : "—"}
           sub={
             d.oi ? (
@@ -297,13 +305,13 @@ export function Dashboard({
                 <Delta v={d.oi.chg_7d} label="7d" />
               </>
             ) : (
-              "no data"
+              t("no data")
             )
           }
         />
         <Stat
           className="md:col-span-2 xl:col-span-2"
-          label="Long / short accounts"
+          label={t("Long / short accounts")}
           value={d.ls ? num(d.ls.ratio, 2) : "—"}
           sub={
             d.ls ? (
@@ -316,32 +324,37 @@ export function Dashboard({
                   <span className="flex-1 bg-down" />
                 </div>
                 <div className="flex justify-between font-heading text-[11px]">
-                  <span className="text-up">long {num(d.ls.long_pct, 1)}%</span>
+                  <span className="text-up">
+                    {t("long {pct}%", { pct: num(d.ls.long_pct, 1) })}
+                  </span>
                   <span className="text-down">
-                    short {num(100 - d.ls.long_pct, 1)}%
+                    {t("short {pct}%", { pct: num(100 - d.ls.long_pct, 1) })}
                   </span>
                 </div>
                 <div className="text-[11px] leading-snug">
-                  Ratio of accounts, not position size.
+                  {t("Ratio of accounts, not position size.")}
                 </div>
               </div>
             ) : (
-              "no data"
+              t("no data")
             )
           }
         />
         <Stat
           className="col-span-2 md:col-span-2 xl:col-span-2"
-          label="24h taker delta"
+          label={t("24h taker delta")}
           value={
             <span className={tone(p.delta_24h)}>{fmtVol(p.delta_24h)}</span>
           }
           sub={
             <>
-              <div>Volume 24h {fmtVol(p.volume_24h, false)}</div>
               <div>
-                Aggressive buys − aggressive sells (
-                {num((Math.abs(p.delta_24h) / p.volume_24h) * 100, 1)}% volume)
+                {t("Volume 24h {vol}", { vol: fmtVol(p.volume_24h, false) })}
+              </div>
+              <div>
+                {t("Aggressive buys − aggressive sells ({pct}% volume)", {
+                  pct: num((Math.abs(p.delta_24h) / p.volume_24h) * 100, 1),
+                })}
               </div>
             </>
           }
@@ -362,7 +375,9 @@ export function Dashboard({
       />
 
       <p className="px-1 text-[11px] text-muted-foreground">
-        Figures describe market state from closed candles; not trading advice.
+        {t(
+          "Figures describe market state from closed candles; not trading advice."
+        )}
       </p>
     </div>
   )
@@ -372,8 +387,8 @@ export function Dashboard({
 function FundingCountdown() {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(t)
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
   }, [])
   const period = 8 * 3600 * 1000
   const left = Math.floor((period - (now % period)) / 1000)
@@ -382,7 +397,7 @@ function FundingCountdown() {
   const ss = String(left % 60).padStart(2, "0")
   return (
     <span className="font-heading tabular-nums">
-      next in {hh}:{mm}:{ss}
+      {t("next in {time}", { time: `${hh}:${mm}:${ss}` })}
     </span>
   )
 }
@@ -410,31 +425,33 @@ function ProjectionPanel({
       <div className="grid min-h-[440px] grid-cols-1 xl:grid-cols-[340px_1fr]">
         <div className="space-y-3 border-b border-foreground/10 p-4 xl:border-r xl:border-b-0">
           <div className="flex items-center gap-2">
-            <span className="font-heading text-sm font-medium">Projection</span>
+            <span className="font-heading text-sm font-medium">
+              {t("Projection")}
+            </span>
             <Badge variant="outline" className="font-heading text-[10px]">
-              4H · next {f?.horizon ?? 42} candles
+              {t("4H · next {n} candles", { n: f?.horizon ?? 42 })}
             </Badge>
           </div>
           {f ? (
             <>
               <div className="space-y-1.5">
-                <Row k="Median after 7 days" v={price(f.end.q50)} />
+                <Row k={t("Median after 7 days")} v={price(f.end.q50)} />
                 <Row
-                  k="50% range"
+                  k={t("{p}% range", { p: 50 })}
                   v={`${price(f.end.q25)} – ${price(f.end.q75)}`}
                 />
                 <Row
-                  k="80% range"
+                  k={t("{p}% range", { p: 80 })}
                   v={`${price(f.end.q10)} – ${price(f.end.q90)}`}
                 />
                 <Row
-                  k="90% range"
+                  k={t("{p}% range", { p: 90 })}
                   v={`${price(f.end.q05)} – ${price(f.end.q95)}`}
                 />
               </div>
               <div className="space-y-1.5">
                 <div className="text-xs text-muted-foreground">
-                  Chance of touching within 7 days
+                  {t("Chance of touching within 7 days")}
                 </div>
                 {levels.length ? (
                   levels.map((l) => (
@@ -463,7 +480,7 @@ function ProjectionPanel({
                   ))
                 ) : (
                   <p className="text-xs text-muted-foreground">
-                    No key level inside the projection window.
+                    {t("No key level inside the projection window.")}
                   </p>
                 )}
               </div>
@@ -474,21 +491,28 @@ function ProjectionPanel({
           {st ? (
             <div className="space-y-1 rounded-lg bg-muted/50 p-2.5 text-[11px] leading-snug text-muted-foreground">
               <div className="font-medium text-foreground">
-                How reliable is this?
+                {t("How reliable is this?")}
               </div>
               <div>
-                Re-run on {st.origins} past moments using only data available
-                then: the 80% band contained the real outcome{" "}
-                {(st.coverage["80"] * 100).toFixed(0)}% of the time, the 50%
-                band {(st.coverage["50"] * 100).toFixed(0)}%.
+                {t(
+                  "Re-run on {n} past moments using only data available then: the 80% band contained the real outcome {c80}% of the time, the 50% band {c50}%.",
+                  {
+                    n: st.origins,
+                    c80: (st.coverage["80"] * 100).toFixed(0),
+                    c50: (st.coverage["50"] * 100).toFixed(0),
+                  }
+                )}
               </div>
               <div>
-                The median got the direction right{" "}
-                {st.direction_hit == null
-                  ? "—"
-                  : `${(st.direction_hit * 100).toFixed(0)}%`}{" "}
-                of the time, so treat the bands as a range of likely outcomes,
-                not a direction call.
+                {t(
+                  "The median got the direction right {hit} of the time, so treat the bands as a range of likely outcomes, not a direction call.",
+                  {
+                    hit:
+                      st.direction_hit == null
+                        ? "—"
+                        : `${(st.direction_hit * 100).toFixed(0)}%`,
+                  }
+                )}
               </div>
             </div>
           ) : null}

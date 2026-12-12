@@ -1,5 +1,13 @@
-import { ClientOnly, HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-router"
+import { useEffect } from "react"
+import {
+  ClientOnly,
+  HeadContent,
+  Outlet,
+  Scripts,
+  createRootRoute,
+} from "@tanstack/react-router"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { t, useLang } from "@/lib/i18n"
 
 import appCss from "../styles.css?url"
 
@@ -21,7 +29,7 @@ export const Route = createRootRoute({
   notFoundComponent: () => (
     <main className="container mx-auto p-4 pt-16">
       <h1>404</h1>
-      <p>Page not found.</p>
+      <p>{t("Page not found.")}</p>
     </main>
   ),
   shellComponent: RootDocument,
@@ -29,10 +37,19 @@ export const Route = createRootRoute({
   // keeps the first client render identical to the shell (no hydration mismatch).
   component: () => (
     <ClientOnly fallback={null}>
-      <Outlet />
+      <Page />
     </ClientOnly>
   ),
 })
+
+// A language switch remounts the page, so every t() call re-runs in the new language.
+function Page() {
+  const lang = useLang()
+  useEffect(() => {
+    document.documentElement.lang = lang
+  }, [lang])
+  return <Outlet key={lang} />
+}
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (

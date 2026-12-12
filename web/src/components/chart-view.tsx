@@ -26,6 +26,7 @@ import { StructureEvents } from "@/components/structure-events"
 import { PlanHud, TradePlanPanel } from "@/components/trade-plan"
 import { defaultShow, setupsToDraw } from "@/lib/plan"
 import type { PlanShow } from "@/lib/plan"
+import { t } from "@/lib/i18n"
 
 type Props = {
   cfg: PanelCfg
@@ -410,23 +411,35 @@ function ProjectionStrip({ data }: { data: ChartData }) {
   return (
     <div className="mx-3 mt-1.5 grid gap-x-4 gap-y-0.5 rounded-lg bg-muted/50 px-2.5 py-1.5 font-heading text-[11px] text-muted-foreground sm:grid-cols-[auto_1fr]">
       <span className="text-foreground">
-        Backtest · {s.origins} past projections
+        {t("Backtest · {n} past projections", { n: s.origins })}
       </span>
       <span>
-        80% band held {pct(s.coverage["80"])} · 50% band {pct(s.coverage["50"])}{" "}
-        · median direction right{" "}
-        {s.direction_hit == null ? "—" : pct(s.direction_hit)} · skill vs.
-        no-context baseline {skill >= 0 ? "+" : "−"}
-        {Math.abs(skill).toFixed(1)}%
+        {t(
+          "80% band held {held} · 50% band {half} · median direction right {hit} · skill vs. no-context baseline {skill}%",
+          {
+            held: pct(s.coverage["80"]),
+            half: pct(s.coverage["50"]),
+            hit: s.direction_hit == null ? "—" : pct(s.direction_hit),
+            skill: `${skill >= 0 ? "+" : "−"}${Math.abs(skill).toFixed(1)}`,
+          }
+        )}
       </span>
       {f ? (
         <>
-          <span className="text-foreground">Next {f.horizon} candles</span>
+          <span className="text-foreground">
+            {t("Next {n} candles", { n: f.horizon })}
+          </span>
           <span>
-            80% range {Math.round(f.end.q10).toLocaleString("en-US")} –{" "}
-            {Math.round(f.end.q90).toLocaleString("en-US")} · median{" "}
-            {Math.round(f.end.q50).toLocaleString("en-US")} · from {f.analogs}{" "}
-            closest of {f.pool} past setups
+            {t(
+              "80% range {lo} – {hi} · median {mid} · from {analogs} closest of {pool} past setups",
+              {
+                lo: Math.round(f.end.q10).toLocaleString("en-US"),
+                hi: Math.round(f.end.q90).toLocaleString("en-US"),
+                mid: Math.round(f.end.q50).toLocaleString("en-US"),
+                analogs: f.analogs,
+                pool: f.pool,
+              }
+            )}
           </span>
         </>
       ) : null}

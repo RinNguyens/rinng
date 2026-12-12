@@ -23,6 +23,7 @@ import { tabRedirect } from "@/lib/terminal-nav"
 import { LAYOUTS, closeTarget, tabKey } from "@/lib/workspaces"
 import type { LayoutKey } from "@/lib/workspaces"
 import { cn } from "@/lib/utils"
+import { t } from "@/lib/i18n"
 
 export const Route = createFileRoute("/terminal/charts/$tabId")({ component: Charts })
 
@@ -55,8 +56,8 @@ function Charts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.shiftKey || !e.altKey) return
-      const t = e.target as HTMLElement | null
-      if (t?.closest("input, textarea, select, [contenteditable]")) return
+      const el = e.target as HTMLElement | null
+      if (el?.closest("input, textarea, select, [contenteditable]")) return
       const to = tabKey(
         workspaces.map((w) => w.id),
         tabId,
@@ -107,16 +108,16 @@ function Charts() {
               checked={syncOn}
               onCheckedChange={setSyncOn}
               size="sm"
-              aria-label="Sync crosshair across charts"
+              aria-label={t("Sync crosshair across charts")}
             />
             <HugeiconsIcon icon={Link04Icon} className="size-3.5" />
-            sync
+            {t("sync")}
           </label>
           <Tooltip>
             <TooltipTrigger
               render={
                 <Button
-                  aria-label="Chart library"
+                  aria-label={t("Chart library")}
                   aria-pressed={library}
                   variant={library ? "secondary" : "ghost"}
                   size="icon-sm"
@@ -127,7 +128,7 @@ function Charts() {
               <HugeiconsIcon icon={LibraryIcon} />
             </TooltipTrigger>
             <TooltipContent>
-              {library ? "Hide" : "Show"} chart library
+              {library ? t("Hide chart library") : t("Show chart library")}
             </TooltipContent>
           </Tooltip>
         </div>
@@ -174,7 +175,7 @@ function LayoutPicker({
               render={
                 <button
                   type="button"
-                  aria-label={l.label}
+                  aria-label={t(l.label)}
                   onClick={() => onChange(k)}
                   className={cn(
                     "grid size-7 place-items-center rounded-full transition-colors",
@@ -187,7 +188,7 @@ function LayoutPicker({
             >
               <LayoutIcon layout={k} active={value === k} />
             </TooltipTrigger>
-            <TooltipContent>{l.label}</TooltipContent>
+            <TooltipContent>{t(l.label)}</TooltipContent>
           </Tooltip>
         )
       })}
@@ -210,8 +211,8 @@ function GuideStrip({
     <section className="shrink-0 rounded-xl bg-card px-3 py-2 ring-1 ring-foreground/10">
       <div className="flex items-center gap-2 text-sm">
         <LayoutIcon layout={combo.layout} className="opacity-70" />
-        <span className="font-medium">{combo.title}</span>
-        <span className="truncate text-muted-foreground">{combo.question}</span>
+        <span className="font-medium">{t(combo.title)}</span>
+        <span className="truncate text-muted-foreground">{t(combo.question)}</span>
         <Button
           variant="ghost"
           size="xs"
@@ -219,12 +220,12 @@ function GuideStrip({
           onClick={() => setOpen(!open)}
           aria-expanded={open}
         >
-          {open ? "Hide steps" : "How to read"}
+          {open ? t("Hide steps") : t("How to read")}
         </Button>
         <Button
           variant="ghost"
           size="icon-xs"
-          aria-label="Dismiss reading guide"
+          aria-label={t("Dismiss reading guide")}
           onClick={onDismiss}
         >
           <HugeiconsIcon icon={Cancel01Icon} />
@@ -235,7 +236,7 @@ function GuideStrip({
           {combo.steps.map((step, i) => (
             <li key={i} className="flex gap-2">
               <span className="font-heading text-foreground">{i + 1}</span>
-              <span>{step}</span>
+              <span>{t(step)}</span>
             </li>
           ))}
         </ol>

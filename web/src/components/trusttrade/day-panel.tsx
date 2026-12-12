@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { cn } from "@/lib/utils"
 import { num, price } from "@/lib/format"
+import { t } from "@/lib/i18n"
 import { isLLM, style, ttApi } from "@/lib/trusttrade"
 import type {
   ConsensusDay,
@@ -60,7 +61,11 @@ export function DayPanel({
 
   if (err) return <p className="text-sm text-destructive">{err}</p>
   if (!data)
-    return <p className="text-sm text-muted-foreground">Đang tải ngày {day}…</p>
+    return (
+      <p className="text-sm text-muted-foreground">
+        {t("Loading day {day}…", { day })}
+      </p>
+    )
 
   const mine = data.decisions.find((d) => d.strategy === strategy)
   const label = data.decisions[0]?.label
@@ -71,7 +76,7 @@ export function DayPanel({
         <h3 className="font-mono text-base font-semibold">{day}</h3>
         {blind && label && (
           <span className="font-mono text-xs text-muted-foreground">
-            model thấy: “{label}”, giá rebase 100
+            {t("the model saw “{label}”, prices rebased to 100", { label })}
           </span>
         )}
       </div>
@@ -132,7 +137,7 @@ function Strategies({
             </span>
           )}
           <span className="font-mono text-muted-foreground">
-            {num(100 * d.exposure)}% coin
+            {t("{n}% in coin", { n: num(100 * d.exposure) })}
           </span>
         </div>
       ))}
@@ -147,7 +152,7 @@ function Rationale({ d }: { d: Decision }) {
         <span className="font-medium text-foreground">
           Trader · {style(d.strategy).label}
         </span>
-        <span>giá khớp {price(d.price)}</span>
+        <span>{t("fill {price}", { price: price(d.price) })}</span>
         <span>equity {num(d.equity, 0)}</span>
       </div>
       <p className="font-serif text-[15px] leading-relaxed">{d.rationale}</p>
@@ -172,8 +177,11 @@ function ConsensusCard({ c }: { c: ConsensusDay }) {
       <div className="flex items-baseline justify-between gap-2">
         <h4 className="text-sm font-semibold capitalize">{c.domain}</h4>
         <span className="font-mono text-xs text-muted-foreground">
-          giữ {num(100 * c.kept_share)}% claim · {c.high.length} nhóm mạnh /{" "}
-          {c.low.length} yếu
+          {t("kept {kept}% of claims · {high} strong groups / {low} weak", {
+            kept: num(100 * c.kept_share),
+            high: c.high.length,
+            low: c.low.length,
+          })}
         </span>
       </div>
       <KeptBar share={c.kept_share} />
@@ -189,7 +197,9 @@ function ConsensusCard({ c }: { c: ConsensusDay }) {
             className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
             onClick={() => setShowLow((v) => !v)}
           >
-            {showLow ? "Ẩn" : "Xem"} {c.low.length} nhóm bị loại
+            {showLow
+              ? t("Hide {n} dropped groups", { n: c.low.length })
+              : t("Show {n} dropped groups", { n: c.low.length })}
           </button>
           {showLow && (
             <ul className="mt-2 grid gap-2 opacity-70">
@@ -232,8 +242,8 @@ function GroupRow({ g, n }: { g: Group; n: number }) {
         <span className="leading-snug">{text}</span>
       </div>
       <div className="flex items-center gap-3 pl-[46px] font-mono text-[11px] text-muted-foreground">
-        <span title="Số analyst cùng nêu claim này">
-          {g.agents}/{n} analyst
+        <span title={t("Analysts who made this claim")}>
+          {t("{k}/{n} analysts", { k: g.agents, n })}
         </span>
         <span title="S = α·support + (1−α)·cohesion">
           S {g.score.toFixed(2)}
@@ -274,7 +284,7 @@ function Reports({ rows }: { rows: Array<Report> }) {
   const domains = [...new Set(rows.map((r) => r.domain))]
   return (
     <div className="grid gap-3">
-      <h4 className="text-sm font-semibold">Báo cáo của từng analyst</h4>
+      <h4 className="text-sm font-semibold">{t("Each analyst's report")}</h4>
       <div className="grid gap-3 lg:grid-cols-2">
         {domains.map((dom) => (
           <div key={dom} className="grid content-start gap-2">
@@ -304,7 +314,7 @@ function Reports({ rows }: { rows: Array<Report> }) {
                       conf {r.confidence}
                     </span>
                     <span className="font-mono text-muted-foreground">
-                      {r.claims.length} claim
+                      {t("{n} claims", { n: r.claims.length })}
                     </span>
                     <span className="ml-auto text-muted-foreground group-open:rotate-90">
                       ›

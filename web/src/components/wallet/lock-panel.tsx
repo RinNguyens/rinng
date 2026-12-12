@@ -2,22 +2,23 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { Badge } from "@/components/ui/badge"
 import { ALLOWED_METHODS, blockedRequests, onBlocked, pageLock } from "@/lib/guard"
 import { short, useWallet } from "@/lib/wallet"
+import { mark, t } from "@/lib/i18n"
 
 const STATUS = {
   locked: {
-    label: "Locked",
+    label: mark("Locked"),
     tone: "text-pass border-pass",
-    text: "window.ethereum points at rinng's lock and cannot be reassigned.",
+    text: mark("window.ethereum points at rinng's lock and cannot be reassigned."),
   },
   wrapped: {
-    label: "Partly locked",
+    label: mark("Partly locked"),
     tone: "text-sev-medium border-sev-medium",
-    text: "Your wallet pinned window.ethereum. rinng's own requests are locked; other scripts on this page are not.",
+    text: mark("Your wallet pinned window.ethereum. rinng's own requests are locked; other scripts on this page are not."),
   },
   absent: {
-    label: "No wallet in this browser",
+    label: mark("No wallet in this browser"),
     tone: "text-muted-foreground border-border",
-    text: "Nothing to lock. Scans read public data.",
+    text: mark("Nothing to lock. Scans read public data."),
   },
 } as const
 
@@ -30,21 +31,21 @@ export function LockPanel() {
   const seen = useRef(blocked.length)
   const [announce, setAnnounce] = useState("")
   useEffect(() => {
-    if (blocked.length > seen.current) setAnnounce(`rinng blocked a request to ${blocked[0].method} (${blocked.length} blocked this session)`)
+    if (blocked.length > seen.current) setAnnounce(t("rinng blocked a request to {method} ({n} blocked this session)", { method: blocked[0].method, n: blocked.length }))
     seen.current = blocked.length
   }, [blocked])
   const s = STATUS[status]
 
   return (
-    <section className="flex flex-col gap-3 text-sm" aria-label="Signature lock">
+    <section className="flex flex-col gap-3 text-sm" aria-label={t("Signature lock")}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className={`rounded-full border px-2 py-0.5 font-heading text-xs ${s.tone}`}>{s.label}</span>
+        <span className={`rounded-full border px-2 py-0.5 font-heading text-xs ${s.tone}`}>{t(s.label)}</span>
         <span className="text-muted-foreground">
-          {wallet.address ? `Wallet ${short(wallet.address)}` : "No wallet connected"}
+          {wallet.address ? t("Wallet {address}", { address: short(wallet.address) }) : t("No wallet connected")}
         </span>
       </div>
-      <p>{s.text}</p>
-      <div className="flex flex-wrap gap-1.5" aria-label="Allowed requests">
+      <p>{t(s.text)}</p>
+      <div className="flex flex-wrap gap-1.5" aria-label={t("Allowed requests")}>
         {[...ALLOWED_METHODS].map((m) => (
           <Badge key={m} variant="secondary" className="font-heading text-[11px]">
             {m}
@@ -52,20 +53,20 @@ export function LockPanel() {
         ))}
       </div>
       <details className="text-muted-foreground">
-        <summary className="cursor-pointer text-foreground">What this covers / what it does not</summary>
+        <summary className="cursor-pointer text-foreground">{t("What this covers / what it does not")}</summary>
         <p className="mt-2">
-          Covers rinng's own code and every script that reaches the wallet through window.ethereum. It is
-          not a sandbox: a script could still find the raw provider through EIP-6963 announcements. The
-          wallet's own confirmation screen is the last line of defence.
+          {t(
+            "Covers rinng's own code and every script that reaches the wallet through window.ethereum. It is not a sandbox: a script could still find the raw provider through EIP-6963 announcements. The wallet's own confirmation screen is the last line of defence."
+          )}
         </p>
       </details>
-      <h3 className="font-medium">Blocked this session ({blocked.length})</h3>
+      <h3 className="font-medium">{t("Blocked this session ({n})", { n: blocked.length })}</h3>
       <div aria-live="assertive" className="sr-only">
         {announce}
       </div>
       {blocked.length === 0 ? (
         <p className="text-muted-foreground">
-          Nothing has tried to sign. Requests other than reads would be listed here.
+          {t("Nothing has tried to sign. Requests other than reads would be listed here.")}
         </p>
       ) : (
         <ul className="flex flex-col gap-1">

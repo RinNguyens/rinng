@@ -18,6 +18,8 @@ import {
   ttApi,
 } from "@/lib/trusttrade"
 import type { Decision, Metrics, RunDetail, RunSummary } from "@/lib/trusttrade"
+import { LangToggle } from "@/components/lang-toggle"
+import { t } from "@/lib/i18n"
 
 // TrustTrade research runs (paper replication, arXiv 2603.22567). Backend:
 // src/rinng/web/trusttrade.py reads TrustTrade/runs/<name>/ written by `rinng trusttrade backtest`.
@@ -72,11 +74,12 @@ function TrustTradePage() {
         </Link>
         <h1 className="text-lg font-semibold">TrustTrade</h1>
         <span className="rounded bg-sky-500/15 px-2 py-0.5 text-xs text-sky-600 dark:text-sky-300">
-          Nghiên cứu · arXiv 2603.22567
+          {t("Research · arXiv 2603.22567")}
         </span>
+        <LangToggle className="ml-auto" />
         {runs && (
-          <span className="ml-auto font-mono text-xs text-muted-foreground">
-            {runs.length} lượt chạy trong TrustTrade/runs
+          <span className="font-mono text-xs text-muted-foreground">
+            {t("{n} runs in TrustTrade/runs", { n: runs.length })}
           </span>
         )}
       </header>
@@ -92,11 +95,7 @@ function TrustTradePage() {
         {runs && runs.length === 0 && (
           <Card>
             <CardContent className="text-sm text-muted-foreground">
-              Chưa có lượt chạy nào trong TrustTrade/runs. Chạy{" "}
-              <code className="font-mono">
-                uv run rinng trusttrade backtest
-              </code>{" "}
-              trước.
+              <NoRuns />
             </CardContent>
           </Card>
         )}
@@ -122,14 +121,27 @@ function TrustTradePage() {
   )
 }
 
+// the empty state: the sentence around the command, which keeps its <code>
+function NoRuns() {
+  const [before, after = ""] = t(
+    "No runs in TrustTrade/runs yet. Run {cmd} first."
+  ).split("{cmd}")
+  return (
+    <>
+      {before}
+      <code className="font-mono">uv run rinng trusttrade backtest</code>
+      {after}
+    </>
+  )
+}
+
 function Intro() {
   return (
     <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
-      Tái lập TrustTrade trên crypto với Claude Haiku. Mỗi ngày 3 analyst đọc dữ
-      liệu market và derivatives, tách thành các claim; bộ lọc đồng thuận chỉ
-      giữ claim được nhiều analyst cùng nêu. Trader quyết định BUY/SELL/HOLD lúc
-      00:00 UTC, khớp ở giá mở cửa, phí 10 bps, chỉ long. Các biến thể thêm dần
-      từng thành phần: <b className="text-foreground">single</b> →{" "}
+      {t(
+        "TrustTrade replicated on crypto with Claude Haiku. Every day 3 analysts read market and derivatives data and break it into claims; the consensus filter keeps only claims that several analysts make. The trader decides BUY/SELL/HOLD at 00:00 UTC, fills at the open, 10 bps fees, long only. The variants add one component at a time:"
+      )}{" "}
+      <b className="text-foreground">single</b> →{" "}
       <b className="text-foreground">multi</b> →{" "}
       <b className="text-foreground">consensus</b> →{" "}
       <b className="text-foreground">+ temporal</b> →{" "}
@@ -162,11 +174,11 @@ function ResearchGrid({
   return (
     <Card size="sm">
       <CardHeader className="flex flex-wrap items-center justify-between gap-2">
-        <CardTitle>Tất cả lượt chạy · trung bình 5 coin</CardTitle>
+        <CardTitle>{t("All runs · mean of 5 coins")}</CardTitle>
         <Segmented
           value={key}
           options={[
-            { value: "cr_pct", label: "Lợi nhuận (CR)" },
+            { value: "cr_pct", label: t("Return (CR)") },
             { value: "mdd_pct", label: "Max drawdown" },
           ]}
           onChange={(v) => setKey(v as "cr_pct" | "mdd_pct")}
@@ -177,7 +189,7 @@ function ResearchGrid({
           <thead>
             <tr>
               <th className="sticky left-0 bg-card px-2 py-2 text-left text-xs font-medium text-muted-foreground">
-                Chiến lược
+                {t("Strategy")}
               </th>
               {runs.map((r) => (
                 <th key={r.name} className="px-1 py-1 align-bottom">
@@ -207,7 +219,7 @@ function ResearchGrid({
                 </th>
               ))}
               <th className="px-2 py-2 text-right align-bottom text-xs font-medium text-muted-foreground">
-                TB các lượt ≥{MIN_DAYS}d
+                {t("Mean of runs ≥{n}d", { n: MIN_DAYS })}
               </th>
             </tr>
           </thead>
@@ -244,9 +256,9 @@ function ResearchGrid({
           </tbody>
         </table>
         <p className="mt-3 text-xs text-muted-foreground">
-          Bấm vào tên lượt chạy để xem chi tiết. Mức nhiễu giữa hai lần lấy mẫu
-          (bản thường so với blind) khoảng 0,8 điểm % cho trung bình 5 coin;
-          chênh lệch nhỏ hơn mức này không đáng tin.
+          {t(
+            "Click a run name for its details. Sampling noise between two runs (normal vs blind) is about 0.8 percentage points on the 5-coin mean; smaller differences are not reliable."
+          )}
         </p>
       </CardContent>
     </Card>
@@ -263,7 +275,9 @@ function Regime({ r }: { r: RunSummary }) {
         bh >= 0 ? "bg-up/15 text-up" : "bg-down/15 text-down"
       )}
     >
-      {bh >= 0 ? "tăng" : "giảm"} {pct(bh, 0)}
+      {bh >= 0
+        ? t("up {pct}", { pct: pct(bh, 0) })
+        : t("down {pct}", { pct: pct(bh, 0) })}
     </span>
   )
 }
@@ -349,7 +363,11 @@ function RunView({
 
   if (err) return <p className="text-sm text-destructive">{err}</p>
   if (!run)
-    return <p className="text-sm text-muted-foreground">Đang tải {name}…</p>
+    return (
+      <p className="text-sm text-muted-foreground">
+        {t("Loading {name}…", { name })}
+      </p>
+    )
 
   const symbols = run.config.symbols
   const sym = symbol === ALL || !symbols.includes(symbol) ? ALL : symbol
@@ -361,11 +379,14 @@ function RunView({
       <RunInfo run={run} />
       <Card size="sm">
         <CardHeader className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle>Kết quả theo chiến lược</CardTitle>
+          <CardTitle>{t("Results by strategy")}</CardTitle>
           <Segmented
             value={sym}
             options={[
-              { value: ALL, label: `TB ${symbols.length} coin` },
+              {
+                value: ALL,
+                label: t("Mean of {n} coins", { n: symbols.length }),
+              },
               ...symbols.map((s) => ({ value: s, label: coin(s) })),
             ]}
             onChange={(v) =>
@@ -406,20 +427,29 @@ function RunInfo({ run }: { run: RunDetail }) {
   const total = run.usage.total
   const kept = Object.entries(run.consensus)
   const items: Array<[string, React.ReactNode]> = [
-    ["Giai đoạn", `${c.start} → ${c.end}`],
+    [t("Period"), `${c.start} → ${c.end}`],
     ["Coin", c.symbols.map(coin).join(" · ")],
     ["Analyst", `${c.n_agents} × ${c.analyst_models.join(" + ")}`],
     ["Trader", c.trader_model],
-    ["Phân bổ", c.allocation === "partial" ? "25/50/75/100%" : "toàn bộ"],
-    ["Chế độ", c.blind ? "blind (ẩn tên, ngày, giá)" : "thường"],
     [
-      "Chi phí",
+      t("Allocation"),
+      c.allocation === "partial" ? "25/50/75/100%" : t("all-in"),
+    ],
+    [
+      t("Mode"),
+      c.blind ? t("blind (name, dates and prices hidden)") : t("normal"),
+    ],
+    [
+      t("Cost"),
       total
-        ? `$${total.cost_usd.toFixed(2)} · ${num(total.calls)} lượt gọi mới`
+        ? t("{cost} · {n} new calls", {
+            cost: `$${total.cost_usd.toFixed(2)}`,
+            n: num(total.calls),
+          })
         : "—",
     ],
     [
-      "Claim được giữ",
+      t("Claims kept"),
       kept
         .map(([d, v]) => `${d} ${num(100 * v.avg_kept_share)}%`)
         .join(" · ") || "—",
@@ -461,17 +491,17 @@ function MetricsTable({
       <table className="w-full min-w-[460px] text-sm">
         <thead>
           <tr className="text-xs text-muted-foreground">
-            <th className="py-1.5 text-left font-medium">Chiến lược</th>
+            <th className="py-1.5 text-left font-medium">{t("Strategy")}</th>
             <th className="py-1.5 text-left font-medium">CR</th>
             <th className="py-1.5 text-right font-medium">MDD</th>
             <th className="py-1.5 text-right font-medium">Sharpe</th>
             <th
               className="py-1.5 text-right font-medium"
-              title="Tỷ lệ vốn nằm trong coin, trung bình"
+              title={t("Average share of equity held in the coin")}
             >
-              Cầm coin
+              {t("In coin")}
             </th>
-            <th className="py-1.5 text-right font-medium">Lệnh</th>
+            <th className="py-1.5 text-right font-medium">{t("Trades")}</th>
           </tr>
         </thead>
         <tbody>
@@ -566,7 +596,7 @@ function EquityPanel({ run, symbol }: { run: RunDetail; symbol: string }) {
   )
   if (!equity?.days.length)
     return (
-      <p className="text-sm text-muted-foreground">Không có đường equity.</p>
+      <p className="text-sm text-muted-foreground">{t("No equity curve.")}</p>
     )
   const names = [...LLM_VARIANTS, ...BASELINES].filter(
     (s) => s in equity.series
@@ -582,8 +612,10 @@ function EquityPanel({ run, symbol }: { run: RunDetail; symbol: string }) {
     <div className="grid content-start gap-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="text-xs text-muted-foreground">
-          Lợi nhuận tích luỹ{" "}
-          {symbol === ALL ? "(danh mục chia đều các coin)" : coin(symbol)}
+          {t("Cumulative return")}{" "}
+          {symbol === ALL
+            ? t("(equal-weight portfolio of the coins)")
+            : coin(symbol)}
         </span>
         <span className="flex gap-2 text-[11px]">
           <button
@@ -591,14 +623,14 @@ function EquityPanel({ run, symbol }: { run: RunDetail; symbol: string }) {
             className="text-muted-foreground hover:text-foreground"
             onClick={() => setShown(new Set(names))}
           >
-            hiện tất cả
+            {t("show all")}
           </button>
           <button
             type="button"
             className="text-muted-foreground hover:text-foreground"
             onClick={() => setShown(DEFAULT_SHOWN)}
           >
-            mặc định
+            {t("default")}
           </button>
         </span>
       </div>
@@ -638,7 +670,7 @@ function BehaviourCard({ run }: { run: RunDetail }) {
   return (
     <Card size="sm">
       <CardHeader>
-        <CardTitle>Hành vi của trader</CardTitle>
+        <CardTitle>{t("Trader behaviour")}</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-3">
         {rows.map(({ v, b }) => {
@@ -652,9 +684,16 @@ function BehaviourCard({ run }: { run: RunDetail }) {
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                 <StrategyName s={v} />
                 <span className="font-mono text-[11px] text-muted-foreground">
-                  B{b.buy} · S{b.sell} · HOLD {num(b.hold_pct)}% · conf{" "}
-                  {b.avg_confidence ?? "—"} · cầm coin {num(b.in_market_pct)}%
-                  số ngày
+                  {t(
+                    "B{buy} · S{sell} · HOLD {hold}% · conf {conf} · in coin {held}% of days",
+                    {
+                      buy: b.buy,
+                      sell: b.sell,
+                      hold: num(b.hold_pct),
+                      conf: b.avg_confidence ?? "—",
+                      held: num(b.in_market_pct),
+                    }
+                  )}
                 </span>
               </div>
               <div className="flex h-2 overflow-hidden rounded-full">
@@ -671,8 +710,9 @@ function BehaviourCard({ run }: { run: RunDetail }) {
           )
         })}
         <p className="text-xs text-muted-foreground">
-          Haiku làm trader rất thận trọng: phần lớn các ngày là HOLD, kể cả
-          trong giai đoạn tăng.
+          {t(
+            "Haiku is a very cautious trader: most days are HOLD, even in rising periods."
+          )}
         </p>
       </CardContent>
     </Card>
@@ -686,7 +726,7 @@ function AgreementCard({ run }: { run: RunDetail }) {
   return (
     <Card size="sm">
       <CardHeader>
-        <CardTitle>Analyst có thật sự khác nhau?</CardTitle>
+        <CardTitle>{t("Do the analysts really differ?")}</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4">
         {entries.map(([dom, a]) => {
@@ -702,8 +742,10 @@ function AgreementCard({ run }: { run: RunDetail }) {
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                 <span className="text-sm capitalize">{dom}</span>
                 <span className="font-mono text-[11px] text-muted-foreground">
-                  cùng stance {num(a.unanimous_pct)}% số ngày · bull vs bear{" "}
-                  {num(a.split_pct)}%
+                  {t("same stance {same}% of days · bull vs bear {split}%", {
+                    same: num(a.unanimous_pct),
+                    split: num(a.split_pct),
+                  })}
                 </span>
               </div>
               <div className="flex h-2 overflow-hidden rounded-full">
@@ -727,9 +769,9 @@ function AgreementCard({ run }: { run: RunDetail }) {
           )
         })}
         <p className="text-xs text-muted-foreground">
-          Ba analyst cùng là Haiku nên gần như luôn đồng ý; bộ lọc đồng thuận vì
-          vậy có rất ít thứ để loại. Đây là lý do chưa thấy được tác dụng riêng
-          của consensus.
+          {t(
+            "The three analysts are all Haiku, so they almost always agree and the consensus filter has very little to drop. That is why consensus shows no effect of its own yet."
+          )}
         </p>
       </CardContent>
     </Card>
@@ -777,7 +819,7 @@ function DecisionExplorer({
     <Card size="sm">
       <CardHeader className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle>Từng quyết định</CardTitle>
+          <CardTitle>{t("Each decision")}</CardTitle>
           <div className="flex flex-wrap gap-2">
             <Segmented
               value={symbol}
@@ -797,9 +839,14 @@ function DecisionExplorer({
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
-          Giá khớp mỗi ngày{run.config.blind && " (rebase 100 như model thấy)"},
-          mũi tên là lệnh mua/bán và % vốn, cột dưới là tỷ lệ vốn đang cầm coin.
-          Bấm một ngày trên biểu đồ để xem trader và analyst đã dựa vào đâu.
+          {t(
+            "Daily fill price{blind}; arrows are buys and sells with the % of equity, the bars below are the share of equity held in the coin. Click a day on the chart to see what the trader and analysts relied on.",
+            {
+              blind: run.config.blind
+                ? t(" (rebased to 100, as the model saw it)")
+                : "",
+            }
+          )}
         </p>
       </CardHeader>
       <CardContent className="grid gap-4">
@@ -816,7 +863,7 @@ function DecisionExplorer({
             disabled={idx <= 0}
             onClick={() => step(-1)}
           >
-            ← ngày trước
+            {t("← previous day")}
           </button>
           <button
             type="button"
@@ -824,29 +871,31 @@ function DecisionExplorer({
             disabled={idx < 0 || idx >= rows.length - 1}
             onClick={() => step(1)}
           >
-            ngày sau →
+            {t("next day →")}
           </button>
-          <span className="text-xs text-muted-foreground">Ngày có lệnh:</span>
-          {trades.map((t) => (
+          <span className="text-xs text-muted-foreground">
+            {t("Trade days:")}
+          </span>
+          {trades.map((tr) => (
             <button
-              key={t.day}
+              key={tr.day}
               type="button"
-              onClick={() => set({ day: t.day })}
+              onClick={() => set({ day: tr.day })}
               className={cn(
                 "rounded px-1.5 py-0.5 font-mono text-[11px]",
-                t.action === "BUY"
+                tr.action === "BUY"
                   ? "bg-up/15 text-up"
                   : "bg-down/15 text-down",
-                t.day === picked && "ring-1 ring-yellow-400"
+                tr.day === picked && "ring-1 ring-yellow-400"
               )}
             >
-              {t.day.slice(5)} {t.action[0]}
-              {t.pct}
+              {tr.day.slice(5)} {tr.action[0]}
+              {tr.pct}
             </button>
           ))}
           {rows.length > 0 && trades.length === 0 && (
             <span className="text-xs text-muted-foreground">
-              không có (HOLD suốt giai đoạn)
+              {t("none (HOLD throughout)")}
             </span>
           )}
         </div>

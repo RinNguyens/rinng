@@ -1,6 +1,7 @@
 // Pure helpers for the Wallet route: revoke plan, "marked revoked" memory, exports, scan pool,
 // grouping, search parsing and a per-session scan cache. No React, storage comes in as an argument.
 import { NETWORKS } from "./chains"
+import { mark, t } from "@/lib/i18n"
 import type { ScanResult, Severity } from "./scan"
 import type { Score } from "./score"
 
@@ -69,22 +70,24 @@ export function money(n: number | undefined): string {
 // Token symbols and labels come from the chain: no Markdown, no line breaks.
 const md = (s: string) => s.replace(/\s*[\r\n]+\s*/g, " ").replace(/[\\`*_{}[\]()<>#+!|~&]/g, "\\$&")
 
+const RISK: Record<Severity, string> = { high: mark("high risk"), medium: mark("medium risk"), low: mark("low risk") }
+
 const describe = (r: PlanRow) =>
   [
     md(r.spender),
     r.label && `(${md(r.label)})`,
     r.symbol && md(r.symbol),
     md(r.kind),
-    `${r.severity} risk`,
-    r.unlimited && "unlimited",
+    t(RISK[r.severity]),
+    r.unlimited && t("unlimited"),
     r.usd !== undefined && money(r.usd),
   ]
     .filter(Boolean)
     .join(" · ")
 
 export function planMarkdown(items: ReadonlyArray<PlanRow>, net: string): string {
-  const head = `# Revoke plan (${md(net)})`
-  if (items.length === 0) return `${head}\n\nNothing to revoke.\n`
+  const head = `# ${t("Revoke plan ({net})", { net: md(net) })}`
+  if (items.length === 0) return `${head}\n\n${t("Nothing to revoke.")}\n`
   return `${head}\n\n${items.map((r, i) => `${i + 1}. ${describe(r)}`).join("\n")}\n`
 }
 
@@ -161,7 +164,7 @@ export function scanFailure(rows: ReadonlyArray<RowLike>): string | undefined {
   if (rows.length === 0 || !rows.every((r) => r.status === "error")) return undefined
   return rows.length === 1
     ? rows[0].error
-    : "Could not read any network. Check your connection, then retry a network below."
+    : t("Could not read any network. Check your connection, then retry a network below.")
 }
 
 /** One score for any number of networks: the worst grade and score, the summed dollars; null when there is none. */

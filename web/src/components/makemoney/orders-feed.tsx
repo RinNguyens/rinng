@@ -1,10 +1,11 @@
-// The "Lệnh" tab and the alert toasts: open orders with their live R, and every order event
+// The "Orders" tab and the alert toasts: open orders with their live R, and every order event
 // (opened, +0.5R steps, heading to the stop, TP1, take-profit, stop-loss, liquidation) as it
 // happens, as an in-page toast and, if allowed, a browser notification with a short sound.
 import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { ago, num, price, tone } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { t } from "@/lib/i18n"
 
 export type Alert = {
   id: number
@@ -108,29 +109,29 @@ export function OrdersFeed({
       <div className="flex flex-wrap items-center gap-2 text-xs">
         {perm === "granted" ? (
           <span className="rounded bg-emerald-500/15 px-2 py-1 text-emerald-500">
-            Browser notifications on
+            {t("Browser notifications on")}
           </span>
         ) : perm === "unsupported" ? (
           <span className="text-muted-foreground">
-            Browser notifications unavailable
+            {t("Browser notifications unavailable")}
           </span>
         ) : (
           <Button size="sm" variant="outline" onClick={ask}>
-            Bật thông báo trình duyệt
+            {t("Turn on browser notifications")}
           </Button>
         )}
         <Button size="sm" variant="ghost" onClick={toggleSound}>
-          {sound ? "🔔 Âm thanh bật" : "🔕 Âm thanh tắt"}
+          {sound ? `🔔 ${t("Sound on")}` : `🔕 ${t("Sound off")}`}
         </Button>
       </div>
 
       <section>
         <h3 className="mb-1.5 text-xs font-medium text-muted-foreground">
-          Đang mở ({positions.length})
+          {t("Open ({n})", { n: positions.length })}
         </h3>
         {positions.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Chưa có lệnh. Bot đang chờ tín hiệu.
+            {t("No orders yet. The bot is waiting for a signal.")}
           </p>
         ) : (
           <ul className="grid gap-2">
@@ -200,12 +201,13 @@ export function OrdersFeed({
 
       <section>
         <h3 className="mb-1.5 text-xs font-medium text-muted-foreground">
-          Thông báo realtime
+          {t("Live alerts")}
         </h3>
         {alerts.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Chưa có thông báo. Mỗi lệnh mở, mỗi +0.5R, khi tiến về stop, TP1, TP
-            hay SL đều hiện ở đây.
+            {t(
+              "No alerts yet. Every order opened, every +0.5R, a move toward the stop, TP1, TP or SL shows up here."
+            )}
           </p>
         ) : (
           <ul className="grid gap-1.5">
@@ -271,7 +273,7 @@ export function AlertToaster({ alerts }: { alerts: Array<Alert> }) {
     const fresh = alerts.filter((a) => a.id > (last.current ?? 0)).reverse()
     if (!fresh.length) return
     last.current = top
-    setToasts((t) => [...fresh, ...t].slice(0, 4))
+    setToasts((ts) => [...fresh, ...ts].slice(0, 4))
     let soundOn = true
     try {
       soundOn = localStorage.getItem(SOUND_KEY) !== "off"
@@ -290,7 +292,7 @@ export function AlertToaster({ alerts }: { alerts: Array<Alert> }) {
           /* some browsers only allow notifications from a service worker */
         }
       }
-      setTimeout(() => setToasts((t) => t.filter((x) => x.id !== a.id)), 9000)
+      setTimeout(() => setToasts((ts) => ts.filter((x) => x.id !== a.id)), 9000)
     }
   }, [alerts])
 
@@ -326,9 +328,9 @@ export function AlertToaster({ alerts }: { alerts: Array<Alert> }) {
             </div>
             <button
               type="button"
-              aria-label="Dismiss"
+              aria-label={t("Dismiss")}
               className="text-muted-foreground hover:text-foreground"
-              onClick={() => setToasts((t) => t.filter((x) => x.id !== a.id))}
+              onClick={() => setToasts((ts) => ts.filter((x) => x.id !== a.id))}
             >
               ×
             </button>

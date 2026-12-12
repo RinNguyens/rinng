@@ -36,6 +36,7 @@ import {
 } from "@/lib/workspaces"
 import type { PanelCfg, Workspace } from "@/lib/workspaces"
 import { cn } from "@/lib/utils"
+import { t } from "@/lib/i18n"
 
 export const DND_TYPE = "application/x-rinng"
 export type DragPayload =
@@ -189,8 +190,8 @@ export function WorkspaceGrid({
               >
                 <span className="rounded-full bg-card px-3 py-1 ring-1 ring-foreground/10">
                   {comboDrag
-                    ? "Drop to load this combo into the tab"
-                    : `Drop into slot ${slot + 1}`}
+                    ? t("Drop to load this combo into the tab")
+                    : t("Drop into slot {n}", { n: slot + 1 })}
                 </span>
               </div>
             ) : null}
@@ -209,8 +210,10 @@ function EmptySlot({ slot }: { slot: number }) {
           icon={DragDropIcon}
           className="mx-auto size-6 opacity-60"
         />
-        <p>Slot {slot + 1} is empty</p>
-        <p className="text-xs">Drag a chart from the library on the left</p>
+        <p>{t("Slot {n} is empty", { n: slot + 1 })}</p>
+        <p className="text-xs">
+          {t("Drag a chart from the library on the left")}
+        </p>
       </div>
     </div>
   )
@@ -259,14 +262,17 @@ function Panel({
     value,
     label,
   }))
-  const tfItems = meta.timeframes.map((t) => ({
-    value: t,
-    label: TF_LABEL[t] ?? t,
+  const tfItems = meta.timeframes.map((tf) => ({
+    value: tf,
+    label: TF_LABEL[tf] ?? tf,
   }))
-  const dayItems = DAYS.map((d) => ({ value: String(d), label: `${d} days` }))
+  const dayItems = DAYS.map((d) => ({
+    value: String(d),
+    label: t("{n} days", { n: d }),
+  }))
   const periodItems = [
-    { value: "week", label: "Weekly profile" },
-    { value: "day", label: "Daily profile" },
+    { value: "week", label: t("Weekly profile") },
+    { value: "day", label: t("Daily profile") },
   ]
   const zigzagItems = [
     { value: "auto", label: "Zigzag auto" },
@@ -286,7 +292,7 @@ function Panel({
               <span
                 draggable
                 role="button"
-                aria-label={`Drag slot ${slot + 1} to another slot`}
+                aria-label={t("Drag slot {n} to another slot", { n: slot + 1 })}
                 onDragStart={(e) => {
                   setDrag(e, { kind: "slot", from: slot })
                   onDragStart()
@@ -297,14 +303,14 @@ function Panel({
           >
             <HugeiconsIcon icon={DragDropIcon} className="size-4" />
           </TooltipTrigger>
-          <TooltipContent>Drag to swap with another slot</TooltipContent>
+          <TooltipContent>{t("Drag to swap with another slot")}</TooltipContent>
         </Tooltip>
         <Pick
           items={lensItems}
           value={cfg.lens}
           onChange={(v) => onChange({ ...cfg, lens: v })}
           className="font-medium"
-          label="Lens"
+          label={t("Lens")}
         />
         <Pick
           items={tfItems}
@@ -317,13 +323,13 @@ function Panel({
               days: v === "1M" ? Math.max(cfg.days, MONTHLY_DAYS) : cfg.days,
             })
           }
-          label="Timeframe"
+          label={t("Timeframe")}
         />
         <Pick
           items={dayItems}
           value={String(cfg.days)}
           onChange={(v) => onChange({ ...cfg, days: Number(v) })}
-          label="Days"
+          label={t("Days")}
         />
         {cfg.lens === "profile" ? (
           <Pick
@@ -332,7 +338,7 @@ function Panel({
             onChange={(v) =>
               onChange({ ...cfg, period: v as PanelCfg["period"] })
             }
-            label="Profile period"
+            label={t("Profile period")}
           />
         ) : null}
         {cfg.lens === "wyckoff" ? (
@@ -340,7 +346,7 @@ function Panel({
             items={zigzagItems}
             value={cfg.zigzag ?? "auto"}
             onChange={(v) => onChange({ ...cfg, zigzag: v })}
-            label="Zigzag threshold"
+            label={t("Zigzag threshold")}
           />
         ) : null}
         <span
@@ -350,12 +356,12 @@ function Panel({
           )}
         >
           {status.loading
-            ? "loading…"
+            ? t("loading…")
             : status.error
-              ? "error"
+              ? t("error")
               : status.source === "live"
-                ? "live REST"
-                : "curated"}
+                ? t("live REST")
+                : t("curated")}
         </span>
         <Tooltip>
           <TooltipTrigger
@@ -363,7 +369,7 @@ function Panel({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label={maximized ? "Restore" : "Maximize"}
+                aria-label={maximized ? t("Restore") : t("Maximize")}
                 onClick={onMax}
               />
             }
@@ -371,7 +377,7 @@ function Panel({
             <HugeiconsIcon icon={maximized ? Minimize01Icon : Maximize01Icon} />
           </TooltipTrigger>
           <TooltipContent>
-            {maximized ? "Restore" : "Maximize this slot"}
+            {maximized ? t("Restore") : t("Maximize this slot")}
           </TooltipContent>
         </Tooltip>
         <Tooltip>
@@ -380,14 +386,14 @@ function Panel({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label="Remove chart from slot"
+                aria-label={t("Remove chart from slot")}
                 onClick={() => onChange(null)}
               />
             }
           >
             <HugeiconsIcon icon={Cancel01Icon} />
           </TooltipTrigger>
-          <TooltipContent>Remove chart from slot</TooltipContent>
+          <TooltipContent>{t("Remove chart from slot")}</TooltipContent>
         </Tooltip>
       </header>
       <ChartView

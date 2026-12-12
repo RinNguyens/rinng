@@ -14,6 +14,7 @@ import type {
   Time,
 } from "lightweight-charts"
 import type { PlanSetup } from "./api"
+import { t } from "@/lib/i18n"
 
 type Target = {
   useMediaCoordinateSpace: <T>(
@@ -67,7 +68,10 @@ function rows(s: PlanSetup): Array<Row> {
     {
       price: s.entry,
       color: ENTRY,
-      text: `ENTRY ${fmtPrice(s.zone[0])} – ${fmtPrice(s.zone[1])}`,
+      text: t("ENTRY {lo} – {hi}", {
+        lo: fmtPrice(s.zone[0]),
+        hi: fmtPrice(s.zone[1]),
+      }),
       strong: true,
     },
     {
@@ -88,7 +92,7 @@ export class PositionOverlay implements ISeriesPrimitive<Time> {
 
   constructor(private lastIndex: number) {
     const top: IPrimitivePaneRenderer = {
-      draw: (t) => this.draw(t),
+      draw: (target) => this.draw(target),
     }
     this.views = [{ zOrder: () => "top", renderer: () => top }]
   }
@@ -251,7 +255,7 @@ export class PositionOverlay implements ISeriesPrimitive<Time> {
     // header above the box
     // above the highest label (labels sit 11px above their line)
     const top = Math.min(yT2, yS, yZ0, yZ1, placed[0]?.y ?? Infinity) - 15
-    const head = `${s.side === "long" ? "▲ LONG" : "▼ SHORT"}${used ? " (used)" : ""}`
+    const head = `${s.side === "long" ? t("▲ LONG") : t("▼ SHORT")}${used ? ` ${t("(used)")}` : ""}`
     ctx.fillStyle = `rgba(${side},${fade})`
     ctx.font = `600 ${FONT}`
     ctx.fillText(head, x0 + 3, Math.max(12, top))

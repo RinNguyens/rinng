@@ -4,6 +4,7 @@ import { lookalike } from "./address"
 import type { Suspect } from "./address"
 import type { Family } from "./chains"
 import type { Severity } from "./scan"
+import { mark, t } from "@/lib/i18n"
 
 export function chunks(address: string): Array<string> {
   const prefix = address.startsWith("0x") ? "0x" : ""
@@ -21,15 +22,15 @@ export function diffMarks(a: string, b: string): Array<number> {
 }
 
 const VERDICTS = {
-  high: { title: "Do not send to this address", tone: "danger" },
-  medium: { title: "Review before sending", tone: "warn" },
-  low: { title: "Review before sending", tone: "warn" },
-  ok: { title: "No problems found", tone: "note" },
+  high: { title: mark("Do not send to this address"), tone: "danger" },
+  medium: { title: mark("Review before sending"), tone: "warn" },
+  low: { title: mark("Review before sending"), tone: "warn" },
+  ok: { title: mark("No problems found"), tone: "note" },
 } as const
 
 export const verdict = (
   severity: Severity | "ok"
-): { title: string; tone: "danger" | "warn" | "note" } => ({ ...VERDICTS[severity] })
+): { title: string; tone: "danger" | "warn" | "note" } => ({ ...VERDICTS[severity], title: t(VERDICTS[severity].title) })
 
 export function extraNotes(i: {
   isContract?: boolean
@@ -41,12 +42,15 @@ export function extraNotes(i: {
   if (i.isContract)
     notes.push(
       i.tokenSymbol
-        ? `This address is the ${i.tokenSymbol} token contract. Sending funds to it usually loses them.`
-        : "This address is a contract, not a personal wallet. Make sure it is meant to receive funds."
+        ? t("This address is the {symbol} token contract. Sending funds to it usually loses them.", { symbol: i.tokenSymbol })
+        : t("This address is a contract, not a personal wallet. Make sure it is meant to receive funds.")
     )
   if (i.fromFamily && i.toFamily && i.fromFamily !== i.toFamily)
     notes.push(
-      `You are sending from a ${i.fromFamily} wallet to a ${i.toFamily} address. Funds sent across address types are usually lost.`
+      t("You are sending from a {from} wallet to a {to} address. Funds sent across address types are usually lost.", {
+        from: i.fromFamily,
+        to: i.toFamily,
+      })
     )
   return notes
 }

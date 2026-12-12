@@ -1,5 +1,6 @@
 // TrustTrade research runs: JSON contract with src/rinng/web/trusttrade.py and the pure helpers
 // the /trusttrade page uses. Days are calendar dates "YYYY-MM-DD" (blind runs mapped back).
+import { mark } from "@/lib/i18n"
 
 export type Metric = {
   cr_pct: number
@@ -191,21 +192,21 @@ export const STRATEGY: Record<string, Style> = {
     width: 2,
     dashed: false,
     label: "multi",
-    note: "3 analyst, tin đều",
+    note: mark("3 analysts, equal weight"),
   },
   consensus: {
     color: "#a78bfa",
     width: 2,
     dashed: false,
     label: "consensus",
-    note: "+ lọc đồng thuận",
+    note: mark("+ consensus filter"),
   },
   consensus_temporal: {
     color: "#f59e0b",
     width: 2,
     dashed: false,
     label: "consensus + temporal",
-    note: "+ tín hiệu thời gian",
+    note: mark("+ temporal signals"),
   },
   trusttrade: {
     color: "#10b981",

@@ -40,6 +40,8 @@ import type { Current } from "@/lib/terminal-nav"
 import { short, useWallet } from "@/lib/wallet"
 import { useWorkspaces } from "@/lib/workspaces"
 import { cn } from "@/lib/utils"
+import { LangToggle } from "@/components/lang-toggle"
+import { mark, t } from "@/lib/i18n"
 
 // The build is an SPA (the static shell holds only the root), so this page always renders in the
 // browser; charts and localStorage are only touched in effects, so SSR under `pnpm dev` is safe.
@@ -53,10 +55,10 @@ export const Route = createFileRoute("/terminal")({
 const INST_KEY = "rinng.instrument.v1"
 
 const NAV = [
-  { to: "/terminal/market", label: "Market" },
-  { to: "/terminal/coin", label: "Coin" },
-  { to: "/terminal/charts", label: "Charts" },
-  { to: "/terminal/wallet", label: "Wallet" },
+  { to: "/terminal/market", label: mark("Market") },
+  { to: "/terminal/coin", label: mark("Coin") },
+  { to: "/terminal/charts", label: mark("Charts") },
+  { to: "/terminal/wallet", label: mark("Wallet") },
 ] as const
 
 function Shell() {
@@ -150,10 +152,10 @@ function Shell() {
       <div className="grid h-svh place-items-center p-6 text-center text-sm">
         <div className="space-y-2">
           <p className="text-destructive">
-            Cannot reach the rinng API: {error}
+            {t("Cannot reach the rinng API: {error}", { error })}
           </p>
           <p className="text-muted-foreground">
-            Start the backend:{" "}
+            {t("Start the backend:")}{" "}
             <code className="font-heading">uv run rinng web</code>
           </p>
         </div>
@@ -164,7 +166,10 @@ function Shell() {
     return (
       <div className="grid h-svh place-items-center p-6 text-center text-sm">
         <p role="alert" className="text-destructive">
-          Could not open {failed.key}: {failed.message}.
+          {t("Could not open {coin}: {message}.", {
+            coin: failed.key,
+            message: failed.message,
+          })}
         </p>
       </div>
     )
@@ -190,7 +195,7 @@ function Shell() {
         <header className="flex flex-wrap items-center gap-2">
           <Link
             to="/"
-            aria-label="rinng home"
+            aria-label={t("rinng home")}
             className="mr-1 flex cursor-pointer items-center gap-2 rounded-lg pl-1 hover:opacity-80"
           >
             <img src="/logo.svg" alt="" className="size-7 rounded-lg" />
@@ -200,7 +205,7 @@ function Shell() {
           </Link>
 
           <nav
-            aria-label="Terminal sections"
+            aria-label={t("Terminal sections")}
             className="flex items-center gap-0.5 rounded-4xl bg-muted p-[3px]"
           >
             {NAV.map((n) => (
@@ -213,18 +218,21 @@ function Shell() {
                 }}
                 inactiveProps={{ className: "hover:bg-background/50" }}
               >
-                {n.label}
-                {n.label === "Wallet" && blocked > 0 ? (
+                {t(n.label)}
+                {n.to === "/terminal/wallet" && blocked > 0 ? (
                   <span className="ml-1.5 rounded-full bg-sev-high px-1.5 text-[10px] leading-4 text-background">
                     <span aria-hidden="true">{blocked}</span>
                     <span className="sr-only">
-                      {blocked} blocked {blocked === 1 ? "request" : "requests"}
+                      {blocked === 1
+                        ? t("{n} blocked request", { n: blocked })
+                        : t("{n} blocked requests", { n: blocked })}
                     </span>
                   </span>
                 ) : null}
               </Link>
             ))}
           </nav>
+          <LangToggle />
 
           {section === "wallet" ? <WalletStatus lock={lock.status} /> : null}
           {section && section !== "wallet" ? (
@@ -252,7 +260,7 @@ function Shell() {
                   }))}
                 value={exchange}
                 onChange={setExchange}
-                label="Exchange"
+                label={t("Exchange")}
               />
             </div>
           ) : null}
@@ -267,11 +275,15 @@ function Shell() {
               className="shrink-0 rounded-xl bg-card px-3 py-2 text-xs ring-1 ring-foreground/10"
             >
               <span className="text-destructive">
-                Could not open{" "}
-                <span className="font-heading">{cur.key}</span>: {cur.error}.
+                {t("Could not open {coin}: {message}.", {
+                  coin: cur.key ?? "",
+                  message: cur.error ?? "",
+                })}
               </span>{" "}
               <span className="text-muted-foreground">
-                Showing {cur.inst.name} instead. Reload to try again, or pick a coin.
+                {t("Showing {name} instead. Reload to try again, or pick a coin.", {
+                  name: cur.inst.name,
+                })}
               </span>
             </p>
           ) : null}
@@ -289,29 +301,29 @@ const LIVE_LABEL: Record<
   { text: string; dot: string; hint: string }
 > = {
   static: {
-    text: "Static",
+    text: mark("Static"),
     dot: "bg-muted-foreground",
-    hint: "Stored data only. Run `rinng live` for realtime.",
+    hint: mark("Stored data only. Run `rinng live` for realtime."),
   },
   connecting: {
-    text: "Connecting",
+    text: mark("Connecting"),
     dot: "bg-muted-foreground animate-pulse",
-    hint: "Opening the live connection…",
+    hint: mark("Opening the live connection…"),
   },
   live: {
-    text: "Live",
+    text: mark("Live"),
     dot: "bg-up animate-pulse",
-    hint: "Exchange feed updated within the last 5 seconds.",
+    hint: mark("Exchange feed updated within the last 5 seconds."),
   },
   delayed: {
-    text: "Delayed",
+    text: mark("Delayed"),
     dot: "bg-chart-2",
-    hint: "No exchange update for 5–60 seconds.",
+    hint: mark("No exchange update for 5–60 seconds."),
   },
   offline: {
-    text: "Offline",
+    text: mark("Offline"),
     dot: "bg-down",
-    hint: "No live data; reconnecting automatically.",
+    hint: mark("No live data; reconnecting automatically."),
   },
 }
 
@@ -330,20 +342,20 @@ function LiveBadge() {
         }
       >
         <span className={cn("size-2 rounded-full", l.dot)} />
-        {l.text}
+        {t(l.text)}
       </TooltipTrigger>
-      <TooltipContent>{l.hint}</TooltipContent>
+      <TooltipContent>{t(l.hint)}</TooltipContent>
     </Tooltip>
   )
 }
 
 const LOCK_LABEL = {
-  locked: { dot: "text-pass", hint: "Signing is blocked: window.ethereum is locked by rinng." },
+  locked: { dot: "text-pass", hint: mark("Signing is blocked: window.ethereum is locked by rinng.") },
   wrapped: {
     dot: "text-sev-medium",
-    hint: "rinng guards its own wallet calls; the wallet pinned window.ethereum.",
+    hint: mark("rinng guards its own wallet calls; the wallet pinned window.ethereum."),
   },
-  absent: { dot: "text-muted-foreground", hint: "No browser wallet found." },
+  absent: { dot: "text-muted-foreground", hint: mark("No browser wallet found.") },
 }
 
 // The wallet side of the bar: who is connected on which network, and the signature lock.
@@ -356,7 +368,7 @@ function WalletStatus({ lock }: { lock: keyof typeof LOCK_LABEL }) {
       {w.address ? (
         <span className="inline-flex h-7 items-center rounded-4xl bg-muted px-2.5 font-medium">
           {short(w.address)} ·{" "}
-          {net ? net.name : `Chain ${w.chainId} · not supported`}
+          {net ? net.name : t("Chain {id} · not supported", { id: String(w.chainId) })}
         </span>
       ) : w.installed ? (
         <button
@@ -365,16 +377,16 @@ function WalletStatus({ lock }: { lock: keyof typeof LOCK_LABEL }) {
           disabled={w.connecting}
           className="inline-flex h-7 cursor-pointer items-center rounded-4xl bg-muted px-2.5 font-medium hover:bg-muted/70"
         >
-          Use my wallet
+          {t("Use my wallet")}
         </button>
       ) : null}
       <Tooltip>
         <TooltipTrigger
-          render={<span role="img" aria-label={l.hint} className={cn("inline-flex", l.dot)} />}
+          render={<span role="img" aria-label={t(l.hint)} className={cn("inline-flex", l.dot)} />}
         >
           <span aria-hidden="true">●</span>
         </TooltipTrigger>
-        <TooltipContent>{l.hint}</TooltipContent>
+        <TooltipContent>{t(l.hint)}</TooltipContent>
       </Tooltip>
     </div>
   )

@@ -1,4 +1,5 @@
 import { formatUnits } from "viem"
+import { mark, t } from "@/lib/i18n"
 import { PLANS } from "@/lib/multichain"
 import type { ChainFinding, ChainReport } from "@/lib/multichain"
 import type { Finding, ScanResult, Severity } from "@/lib/scan"
@@ -8,23 +9,25 @@ import type { RouteStatus } from "@/components/wallet/wallet-route"
 
 /** Who serves each chain's reads, as said to the user. */
 export const SOURCE: Record<Family, (name: string) => string> = {
-  evm: (name) => `dRPC\u2019s public ${name} node`,
-  tron: () => "TronGrid\u2019s public API",
-  solana: () => "rinng\u2019s own read-only relay to Solana\u2019s public RPC",
+  evm: (name) => t("dRPC’s public {name} node", { name }),
+  tron: () => t("TronGrid’s public API"),
+  solana: () => t("rinng’s own read-only relay to Solana’s public RPC"),
   bitcoin: () => "mempool.space",
-  stellar: () => "the Stellar Development Foundation\u2019s Horizon API",
+  stellar: () => t("the Stellar Development Foundation’s Horizon API"),
 }
 
 // The seven steps of the EVM check. scanWallet reports progress as free text; each step owns the
 // labels it covers (the same map as components/wallet-check.tsx), and gets a verdict at the end.
+// Titles and bodies are English (mark): translate them with t() where they are shown; `match`
+// holds scanWallet's progress labels as they are, never translated.
 export const STEPS = [
-  { title: "Read-only", body: "This page holds no key and asks for no signature.", match: [] as Array<string> },
-  { title: "Account & 7702", body: "EOA, Safe or smart account, and any EIP-7702 delegate.", match: ["Reading the account", "Account type and EIP-7702 delegation"] },
-  { title: "Approvals", body: "ERC-20 allowances and NFT operators the wallet granted.", match: ["ERC-20 approvals", "NFT approvals"] },
-  { title: "Permit2", body: "Off-chain Permit2 signatures still live.", match: ["Permit2 approvals", "Permit2 signatures"] },
-  { title: "Poisoning", body: "Look-alike addresses planted in the transfer history.", match: ["Transfers in", "Transfers out"] },
-  { title: "Live allowances", body: "Re-read on-chain today, spenders profiled.", match: ["Re-reading live allowances", "Profiling spenders"] },
-  { title: "Exposure & score", body: "Dollars reachable now, and a grade.", match: ["Measuring what is at risk", "Pricing what is at risk"] },
+  { title: mark("Read-only"), body: mark("This page holds no key and asks for no signature."), match: [] as Array<string> },
+  { title: mark("Account & 7702"), body: mark("EOA, Safe or smart account, and any EIP-7702 delegate."), match: ["Reading the account", "Account type and EIP-7702 delegation"] },
+  { title: mark("Approvals"), body: mark("ERC-20 allowances and NFT operators the wallet granted."), match: ["ERC-20 approvals", "NFT approvals"] },
+  { title: "Permit2", body: mark("Off-chain Permit2 signatures still live."), match: ["Permit2 approvals", "Permit2 signatures"] },
+  { title: mark("Poisoning"), body: mark("Look-alike addresses planted in the transfer history."), match: ["Transfers in", "Transfers out"] },
+  { title: mark("Live allowances"), body: mark("Re-read on-chain today, spenders profiled."), match: ["Re-reading live allowances", "Profiling spenders"] },
+  { title: mark("Exposure & score"), body: mark("Dollars reachable now, and a grade."), match: ["Measuring what is at risk", "Pricing what is at risk"] },
 ]
 
 export const SEV_STATUS: Record<Severity, RouteStatus> = { high: "danger", medium: "warn", low: "ok" }
@@ -36,7 +39,7 @@ export const planFor = (family: Family) =>
     : [
         STEPS[0],
         ...PLANS[family].map((p) => ({ ...p, match: [] as Array<string> })),
-        { title: "Exposure & score", body: "A grade, with every point it lost explained.", match: [] as Array<string> },
+        { title: mark("Exposure & score"), body: mark("A grade, with every point it lost explained."), match: [] as Array<string> },
       ]
 
 export const gradeStatus = (score: Score | null): RouteStatus =>
@@ -66,24 +69,25 @@ export function verdicts(r: ScanResult, score: Score | null): Array<RouteStatus>
   ]
 }
 
+/** English (mark): show it with t(STATUS_WORD[status]). */
 export const STATUS_WORD: Record<RouteStatus, string> = {
-  idle: "waiting",
-  active: "checking",
-  done: "read",
-  ok: "pass",
-  warn: "review",
-  danger: "risk",
+  idle: mark("waiting"),
+  active: mark("checking"),
+  done: mark("read"),
+  ok: mark("pass"),
+  warn: mark("review"),
+  danger: mark("risk"),
 }
 
 export function amountOf(f: Finding) {
-  if (f.kind === "delegation") return "delegated"
-  if (f.kind === "nft") return "all items"
-  if (f.unlimited) return "unlimited"
+  if (f.kind === "delegation") return t("delegated")
+  if (f.kind === "nft") return t("all items")
+  if (f.unlimited) return t("unlimited")
   if (f.amount != null && f.decimals != null) {
     const n = Number(formatUnits(f.amount, f.decimals))
     return `${n.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${f.symbol ?? ""}`.trim()
   }
-  return "limited"
+  return t("limited")
 }
 
 /** The index of the step that owns a scan progress label, -1 when none does. */

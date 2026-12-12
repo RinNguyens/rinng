@@ -14,6 +14,7 @@ import { annualized, countdown } from "@/lib/market"
 import type { MarketDir, MarketSort } from "@/lib/market"
 import { fmtVol } from "@/lib/overlay"
 import { cn } from "@/lib/utils"
+import { mark, t } from "@/lib/i18n"
 
 type Col = {
   key: MarketSort
@@ -23,22 +24,22 @@ type Col = {
 }
 
 const COLS: Array<Col> = [
-  { key: "price", label: "Price", show: "" },
+  { key: "price", label: mark("Price"), show: "" },
   { key: "chg_24h", label: "24h", show: "" },
-  { key: "volume_24h", label: "Vol 24h", show: "max-md:hidden" },
-  { key: "funding_rate_pct", label: "Funding / 8h", show: "" },
+  { key: "volume_24h", label: mark("Vol 24h"), show: "max-md:hidden" },
+  { key: "funding_rate_pct", label: mark("Funding / 8h"), show: "" },
   { key: "oi_value", label: "OI", show: "max-md:hidden" },
   { key: "oi_chg_24h", label: "OI 24h", show: "max-xl:hidden" },
   { key: "ls_ratio", label: "L/S", show: "max-xl:hidden" },
 ]
 
-const NOT_COLLECTED = "Not collected for this coin. Add it to configs/instruments.yaml."
+const NOT_COLLECTED = mark("Not collected for this coin. Add it to configs/instruments.yaml.")
 
 function Missing() {
   return (
     <Tooltip>
       <TooltipTrigger render={<span className="text-muted-foreground" />}>—</TooltipTrigger>
-      <TooltipContent>{NOT_COLLECTED}</TooltipContent>
+      <TooltipContent>{t(NOT_COLLECTED)}</TooltipContent>
     </Tooltip>
   )
 }
@@ -47,8 +48,8 @@ function Missing() {
 function Countdown({ next }: { next: number }) {
   const [nowMs, setNowMs] = useState(() => Date.now())
   useEffect(() => {
-    const t = setInterval(() => setNowMs(Date.now()), 1000)
-    return () => clearInterval(t)
+    const timer = setInterval(() => setNowMs(Date.now()), 1000)
+    return () => clearInterval(timer)
   }, [])
   return <>{countdown(next, nowMs)}</>
 }
@@ -88,7 +89,7 @@ const Row = memo(function RowView({
         <button
           type="button"
           aria-pressed={on}
-          aria-label={`Star ${r.base}`}
+          aria-label={t("Star {coin}", { coin: r.base })}
           onClick={(e) => {
             e.stopPropagation()
             onToggleStar(r.symbol)
@@ -112,7 +113,7 @@ const Row = memo(function RowView({
             e.stopPropagation()
             onOpen(r)
           }}
-          aria-label={`Open ${r.base}`}
+          aria-label={t("Open {coin}", { coin: r.base })}
           className="flex items-center gap-2 rounded outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <CoinIcon symbol={r.base} size={20} />
@@ -135,7 +136,9 @@ const Row = memo(function RowView({
               <Countdown next={r.next_funding} />
             </span>
           </TooltipTrigger>
-          <TooltipContent>≈ {pct(annualized(r.funding_rate_pct), 1)} / year</TooltipContent>
+          <TooltipContent>
+            {t("≈ {pct} / year", { pct: pct(annualized(r.funding_rate_pct), 1) })}
+          </TooltipContent>
         </Tooltip>
       </td>
       <td className="px-2 text-right font-heading tabular-nums max-md:hidden">
@@ -198,14 +201,14 @@ export function MarketTable({
       <thead>
         <tr className="text-xs text-muted-foreground">
           <th scope="col" className="sticky top-0 z-10 w-8 bg-background px-2 py-2 text-left font-normal">
-            <span className="sr-only">Watchlist</span>
+            <span className="sr-only">{t("Watchlist")}</span>
           </th>
           <th
             scope="col"
             aria-sort={aria("base")}
             className="sticky top-0 z-10 bg-background px-2 py-2 text-left font-normal"
           >
-            {sortButton("base", "Coin", false)}
+            {sortButton("base", t("Coin"), false)}
           </th>
           {COLS.map((c) => (
             <th
@@ -214,7 +217,7 @@ export function MarketTable({
               aria-sort={aria(c.key)}
               className={cn("sticky top-0 z-10 bg-background px-2 py-2 text-right font-normal", c.show)}
             >
-              {sortButton(c.key, c.label, true)}
+              {sortButton(c.key, t(c.label), true)}
             </th>
           ))}
         </tr>
