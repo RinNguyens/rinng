@@ -1,4 +1,5 @@
 import { isAddress, sha256 } from "viem"
+import { t } from "@/lib/i18n"
 
 // Which chain an address belongs to, checked down to its checksum, so a pasted address is never
 // scanned on the wrong chain and a mistyped one is caught before any request. Multichain wallets
@@ -267,7 +268,7 @@ export type Detected =
 /** Which chain `input` is an address on, with its checksum verified. */
 export function detectAddress(input: string): Detected {
   const s = input.trim()
-  if (!s) return { ok: false, reason: "Paste a wallet address to check." }
+  if (!s) return { ok: false, reason: t("Paste a wallet address to check.") }
 
   if (/^0x/i.test(s)) {
     if (!/^0x[0-9a-fA-F]{40}$/.test(s))
@@ -275,16 +276,20 @@ export function detectAddress(input: string): Detected {
         ok: false,
         family: "evm",
         reason: /^0x[0-9a-fA-F]*$/.test(s)
-          ? `An EVM address has 40 hex characters after 0x; this has ${s.length - 2}. Characters went missing when copying.`
-          : "Not an EVM address: 0x and 40 hex characters.",
+          ? t(
+              "An EVM address has 40 hex characters after 0x; this has {n}. Characters went missing when copying.",
+              { n: s.length - 2 }
+            )
+          : t("Not an EVM address: 0x and 40 hex characters."),
       }
     return isAddress(s, { strict: true })
       ? { ok: true, family: "evm", address: s }
       : {
           ok: false,
           family: "evm",
-          reason:
-            "The checksum (the pattern of capital letters) is wrong: a character was changed.",
+          reason: t(
+            "The checksum (the pattern of capital letters) is wrong: a character was changed."
+          ),
         }
   }
 
@@ -294,8 +299,9 @@ export function detectAddress(input: string): Detected {
       : {
           ok: false,
           family: "bitcoin",
-          reason:
-            "Looks like a Bitcoin address, but its checksum fails: a character was changed or lost.",
+          reason: t(
+            "Looks like a Bitcoin address, but its checksum fails: a character was changed or lost."
+          ),
         }
 
   if (/^G[A-Z2-7]+$/.test(s) && s.length >= 50)
@@ -304,15 +310,17 @@ export function detectAddress(input: string): Detected {
       : {
           ok: false,
           family: "stellar",
-          reason:
-            "Looks like a Stellar address (G… and 56 characters), but its checksum fails.",
+          reason: t(
+            "Looks like a Stellar address (G… and 56 characters), but its checksum fails."
+          ),
         }
   if (/^M[A-Z2-7]{68}$/.test(s))
     return {
       ok: false,
       family: "stellar",
-      reason:
-        "This is a muxed Stellar address (M…). Paste the account's G… address instead.",
+      reason: t(
+        "This is a muxed Stellar address (M…). Paste the account's G… address instead."
+      ),
     }
 
   const raw = base58Decode(s)
@@ -324,8 +332,9 @@ export function detectAddress(input: string): Detected {
         : {
             ok: false,
             family: "tron",
-            reason:
-              "Looks like a Tron address, but its checksum fails: a character was changed.",
+            reason: t(
+              "Looks like a Tron address, but its checksum fails: a character was changed."
+            ),
           }
     }
     if (
@@ -340,8 +349,9 @@ export function detectAddress(input: string): Detected {
         : {
             ok: false,
             family: "bitcoin",
-            reason:
-              "Looks like a Bitcoin address, but its checksum fails: a character was changed.",
+            reason: t(
+              "Looks like a Bitcoin address, but its checksum fails: a character was changed."
+            ),
           }
     }
     if (raw.length === 32 && s.length >= 32 && s.length <= 44)
@@ -350,8 +360,9 @@ export function detectAddress(input: string): Detected {
 
   return {
     ok: false,
-    reason:
-      "Not an address rinng knows: EVM 0x…, Bitcoin bc1…/1…/3…, Solana, Tron T… or Stellar G….",
+    reason: t(
+      "Not an address rinng knows: EVM 0x…, Bitcoin bc1…/1…/3…, Solana, Tron T… or Stellar G…."
+    ),
   }
 }
 
@@ -402,19 +413,19 @@ export function poisoning(
     const out = m.from === owner
     const other = out ? m.to : m.from
     if (other === owner) continue
-    const t = touched.get(other) ?? { planted: 0, zeroValue: 0 }
-    t.planted++
-    if (out && !m.value) t.zeroValue++
-    touched.set(other, t)
+    const seen = touched.get(other) ?? { planted: 0, zeroValue: 0 }
+    seen.planted++
+    if (out && !m.value) seen.zeroValue++
+    touched.set(other, seen)
   }
   const suspects: Array<Lookalike> = []
-  for (const [address, t] of touched) {
+  for (const [address, seen] of touched) {
     const target = [...sends.keys()]
       .filter((c) => lookalike(c, address))
       .sort((a, b) => sends.get(b)! - sends.get(a)!)
       .at(0)
     if (!target || (sends.get(address) ?? 0) > sends.get(target)!) continue
-    suspects.push({ address, imitates: target, ...t })
+    suspects.push({ address, imitates: target, ...seen })
   }
   return { counterparties: sends.size, suspects }
 }

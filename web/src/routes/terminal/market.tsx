@@ -29,6 +29,7 @@ import type { MarketDir, MarketSeg, MarketSort } from "@/lib/market"
 import { readStarred, toggleStarred } from "@/lib/starred"
 import { browserStore } from "@/lib/terminal-nav"
 import { cn } from "@/lib/utils"
+import { mark, t } from "@/lib/i18n"
 
 export const Route = createFileRoute("/terminal/market")({
   validateSearch: parseMarketSearch,
@@ -37,22 +38,28 @@ export const Route = createFileRoute("/terminal/market")({
 
 const POLL_MS = 30_000
 const SEGMENTS: Array<{ id: MarketSeg; label: string }> = [
-  { id: "all", label: "All" },
-  { id: "watch", label: "Watchlist" },
-  { id: "top", label: "Top volume" },
+  { id: "all", label: mark("All") },
+  { id: "watch", label: mark("Watchlist") },
+  { id: "top", label: mark("Top volume") },
 ]
+
+const OUTLOOK: Record<NewsOutlook["label"], string> = {
+  bullish: mark("bullish"),
+  bearish: mark("bearish"),
+  neutral: mark("neutral"),
+}
 
 const visible = () => document.visibilityState === "visible"
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
 // Owns the 1 s tick so the table and cards do not re-render with it.
-function Ago({ time }: { time: number }) {
+function Ago({ time, text }: { time: number; text: (ago: string) => string }) {
   const [nowMs, setNowMs] = useState(() => Date.now())
   useEffect(() => {
-    const t = setInterval(() => setNowMs(Date.now()), 1000)
-    return () => clearInterval(t)
+    const timer = setInterval(() => setNowMs(Date.now()), 1000)
+    return () => clearInterval(timer)
   }, [])
-  return <>{ago(time, nowMs)}</>
+  return <>{text(ago(time, nowMs))}</>
 }
 
 function Market() {
@@ -87,7 +94,7 @@ function Market() {
       next = await api.market({ exchange: ex })
     } catch (e) {
       if (live()) {
-        setError(e instanceof Error ? e.message : "request failed")
+        setError(e instanceof Error ? e.message : t("request failed"))
         setRefreshing(false)
       }
       return
@@ -110,11 +117,11 @@ function Market() {
     setSnap(null)
     setError(null)
     load()
-    const t = setInterval(() => visible() && load(), POLL_MS)
+    const timer = setInterval(() => visible() && load(), POLL_MS)
     const onVisible = () => visible() && load()
     document.addEventListener("visibilitychange", onVisible)
     return () => {
-      clearInterval(t)
+      clearInterval(timer)
       document.removeEventListener("visibilitychange", onVisible)
       clearTimeout(flashTimer.current)
     }
@@ -178,7 +185,7 @@ function Market() {
     const change = (r: MarketRow) => <span className={tone(r.chg_24h)}>{pct(r.chg_24h)}</span>
     const yearly = (r: MarketRow) => (
       <span className={tone(r.funding_rate_pct)}>
-        {pct(annualized(r.funding_rate_pct), 0)} / yr
+        {t("{pct} / yr", { pct: pct(annualized(r.funding_rate_pct), 0) })}
       </span>
     )
     const ratio = (r: MarketRow, side: string) => (
@@ -189,11 +196,11 @@ function Market() {
     const group = (label: string, list: Array<MarketRow>, value: (r: MarketRow) => ReactNode) =>
       ({ label, items: list.map((row) => ({ row, value: value(row) })) }) satisfies MoverGroup
     return {
-      movers: [group("Up", m.up, change), group("Down", m.down, change)],
-      funding: [group("Highest", f.high, yearly), group("Lowest", f.low, yearly)],
+      movers: [group(t("Up"), m.up, change), group(t("Down"), m.down, change)],
+      funding: [group(t("Highest"), f.high, yearly), group(t("Lowest"), f.low, yearly)],
       crowding: [
-        group("Long", c.long, (r) => ratio(r, "long")),
-        group("Short", c.short, (r) => ratio(r, "short")),
+        group(t("Long"), c.long, (r) => ratio(r, "long")),
+        group(t("Short"), c.short, (r) => ratio(r, "short")),
       ],
     }
   }, [rows])
@@ -209,9 +216,9 @@ function Market() {
       <div className="grid grid-cols-2 gap-3 max-md:flex max-md:overflow-x-auto xl:grid-cols-4">
         {cards ? (
           <>
-            <MoverCard title="Movers 24h" groups={cards.movers} onOpen={open} />
-            <MoverCard title="Funding extremes" groups={cards.funding} onOpen={open} />
-            <MoverCard title="Crowding (L/S)" groups={cards.crowding} onOpen={open} />
+            <MoverCard title={t("Movers 24h")} groups={cards.movers} onOpen={open} />
+            <MoverCard title={t("Funding extremes")} groups={cards.funding} onOpen={open} />
+            <MoverCard title={t("Crowding (L/S)")} groups={cards.crowding} onOpen={open} />
           </>
         ) : (
           Array.from({ length: 3 }, (_, i) => (
@@ -221,7 +228,7 @@ function Market() {
         {news ? (
           <Card size="sm" className="gap-1.5 max-md:min-w-64">
             <CardContent className="space-y-1">
-              <div className="pb-1 text-xs font-medium text-muted-foreground">News outlook</div>
+              <div className="pb-1 text-xs font-medium text-muted-foreground">{t("News outlook")}</div>
               <div className="flex items-baseline gap-2 font-heading">
                 <span
                   className={cn(
@@ -229,7 +236,7 @@ function Market() {
                     news.label === "neutral" ? "text-muted-foreground" : news.label === "bullish" ? "text-up" : "text-down"
                   )}
                 >
-                  {news.label}
+                  {t(OUTLOOK[news.label])}
                 </span>
                 <span className="tabular-nums">{num(news.score, 2)}</span>
                 <span className="text-xs text-muted-foreground">({news.count})</span>
@@ -239,9 +246,9 @@ function Market() {
         ) : newsFailed ? (
           <Card size="sm" className="gap-1.5 max-md:min-w-64">
             <CardContent className="space-y-1">
-              <div className="pb-1 text-xs font-medium text-muted-foreground">News outlook</div>
+              <div className="pb-1 text-xs font-medium text-muted-foreground">{t("News outlook")}</div>
               <p role="alert" className="text-sm text-muted-foreground">
-                News outlook unavailable
+                {t("News outlook unavailable")}
               </p>
             </CardContent>
           </Card>
@@ -259,15 +266,15 @@ function Market() {
             aria-pressed={seg === s.id}
             onClick={() => setSearch({ seg: s.id })}
           >
-            {s.label}
+            {t(s.label)}
             <span className="font-heading tabular-nums text-muted-foreground">{counts[s.id]}</span>
           </Button>
         ))}
         <Input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Filter coins…"
-          aria-label="Filter coins"
+          placeholder={t("Filter coins…")}
+          aria-label={t("Filter coins")}
           className="ml-auto w-full sm:w-64"
         />
         {snap ? (
@@ -275,7 +282,7 @@ function Market() {
             {refreshing ? (
               <HugeiconsIcon icon={Loading03Icon} className="size-3 animate-spin motion-reduce:animate-none" />
             ) : null}
-            updated <Ago time={snap.time} />
+            <Ago time={snap.time} text={(a) => t("updated {ago}", { ago: a })} />
           </span>
         ) : null}
       </div>
@@ -286,10 +293,18 @@ function Market() {
           className="flex items-center gap-3 rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
         >
           <span>
-            Could not refresh market data: {error}. Showing data from <Ago time={snap.time} />.
+            <Ago
+              time={snap.time}
+              text={(a) =>
+                t("Could not refresh market data: {error}. Showing data from {ago}.", {
+                  error,
+                  ago: a,
+                })
+              }
+            />
           </span>
           <Button size="xs" variant="outline" className="ml-auto" onClick={load}>
-            Retry
+            {t("Retry")}
           </Button>
         </div>
       ) : null}
@@ -299,9 +314,9 @@ function Market() {
           role="alert"
           className="grid flex-1 place-items-center gap-2 py-16 text-center text-sm text-muted-foreground"
         >
-          <p>Could not load market data: {error}. No coins are shown.</p>
+          <p>{t("Could not load market data: {error}. No coins are shown.", { error })}</p>
           <Button size="sm" variant="outline" onClick={load}>
-            Retry
+            {t("Retry")}
           </Button>
         </div>
       ) : !snap ? (
@@ -314,15 +329,15 @@ function Market() {
         <div className="grid place-items-center gap-2 py-16 text-center text-sm text-muted-foreground">
           {q ? (
             <>
-              <p>No coin matches “{q}”.</p>
+              <p>{t("No coin matches “{q}”.", { q })}</p>
               <Button size="sm" variant="outline" onClick={() => setQuery("")}>
-                Clear filter
+                {t("Clear filter")}
               </Button>
             </>
           ) : seg === "watch" ? (
-            <p>Star a coin to add it here.</p>
+            <p>{t("Star a coin to add it here.")}</p>
           ) : (
-            <p>No coins.</p>
+            <p>{t("No coins.")}</p>
           )}
         </div>
       ) : (

@@ -12,8 +12,10 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as MakemoneyRouteImport } from './routes/makemoney'
 import { Route as TerminalRouteImport } from './routes/terminal'
+import { Route as TrusttradeRouteImport } from './routes/trusttrade'
 import { Route as TerminalIndexRouteImport } from './routes/terminal/index'
 import { Route as TerminalCoinRouteImport } from './routes/terminal/coin'
+import { Route as TerminalLsRouteImport } from './routes/terminal/ls'
 import { Route as TerminalMarketRouteImport } from './routes/terminal/market'
 import { Route as TerminalWalletRouteImport } from './routes/terminal/wallet'
 import { Route as TerminalChartsIndexRouteImport } from './routes/terminal/charts/index'
@@ -39,6 +41,11 @@ const TerminalRoute = TerminalRouteImport.update({
   path: '/terminal',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TrusttradeRoute = TrusttradeRouteImport.update({
+  id: '/trusttrade',
+  path: '/trusttrade',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TerminalIndexRoute = TerminalIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -47,6 +54,11 @@ const TerminalIndexRoute = TerminalIndexRouteImport.update({
 const TerminalCoinRoute = TerminalCoinRouteImport.update({
   id: '/coin',
   path: '/coin',
+  getParentRoute: () => TerminalRoute,
+} as any)
+const TerminalLsRoute = TerminalLsRouteImport.update({
+  id: '/ls',
+  path: '/ls',
   getParentRoute: () => TerminalRoute,
 } as any)
 const TerminalMarketRoute = TerminalMarketRouteImport.update({
@@ -99,7 +111,9 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/makemoney': typeof MakemoneyRoute
   '/terminal': typeof TerminalRouteWithChildren
+  '/trusttrade': typeof TrusttradeRoute
   '/terminal/coin': typeof TerminalCoinRoute
+  '/terminal/ls': typeof TerminalLsRoute
   '/terminal/market': typeof TerminalMarketRoute
   '/terminal/wallet': typeof TerminalWalletRouteWithChildren
   '/terminal/': typeof TerminalIndexRoute
@@ -114,7 +128,9 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/makemoney': typeof MakemoneyRoute
+  '/trusttrade': typeof TrusttradeRoute
   '/terminal/coin': typeof TerminalCoinRoute
+  '/terminal/ls': typeof TerminalLsRoute
   '/terminal/market': typeof TerminalMarketRoute
   '/terminal': typeof TerminalIndexRoute
   '/terminal/charts/$tabId': typeof TerminalChartsTabIdRoute
@@ -130,7 +146,9 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/makemoney': typeof MakemoneyRoute
   '/terminal': typeof TerminalRouteWithChildren
+  '/trusttrade': typeof TrusttradeRoute
   '/terminal/coin': typeof TerminalCoinRoute
+  '/terminal/ls': typeof TerminalLsRoute
   '/terminal/market': typeof TerminalMarketRoute
   '/terminal/wallet': typeof TerminalWalletRouteWithChildren
   '/terminal/': typeof TerminalIndexRoute
@@ -148,7 +166,9 @@ export interface FileRouteTypes {
     | '/'
     | '/makemoney'
     | '/terminal'
+    | '/trusttrade'
     | '/terminal/coin'
+    | '/terminal/ls'
     | '/terminal/market'
     | '/terminal/wallet'
     | '/terminal/'
@@ -163,7 +183,9 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/makemoney'
+    | '/trusttrade'
     | '/terminal/coin'
+    | '/terminal/ls'
     | '/terminal/market'
     | '/terminal'
     | '/terminal/charts/$tabId'
@@ -178,7 +200,9 @@ export interface FileRouteTypes {
     | '/'
     | '/makemoney'
     | '/terminal'
+    | '/trusttrade'
     | '/terminal/coin'
+    | '/terminal/ls'
     | '/terminal/market'
     | '/terminal/wallet'
     | '/terminal/'
@@ -195,6 +219,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   MakemoneyRoute: typeof MakemoneyRoute
   TerminalRoute: typeof TerminalRouteWithChildren
+  TrusttradeRoute: typeof TrusttradeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -220,6 +245,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TerminalRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/trusttrade': {
+      id: '/trusttrade'
+      path: '/trusttrade'
+      fullPath: '/trusttrade'
+      preLoaderRoute: typeof TrusttradeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/terminal/': {
       id: '/terminal/'
       path: '/'
@@ -232,6 +264,13 @@ declare module '@tanstack/react-router' {
       path: '/coin'
       fullPath: '/terminal/coin'
       preLoaderRoute: typeof TerminalCoinRouteImport
+      parentRoute: typeof TerminalRoute
+    }
+    '/terminal/ls': {
+      id: '/terminal/ls'
+      path: '/ls'
+      fullPath: '/terminal/ls'
+      preLoaderRoute: typeof TerminalLsRouteImport
       parentRoute: typeof TerminalRoute
     }
     '/terminal/market': {
@@ -322,6 +361,7 @@ const TerminalWalletRouteWithChildren = TerminalWalletRoute._addFileChildren(
 
 interface TerminalRouteChildren {
   TerminalCoinRoute: typeof TerminalCoinRoute
+  TerminalLsRoute: typeof TerminalLsRoute
   TerminalMarketRoute: typeof TerminalMarketRoute
   TerminalWalletRoute: typeof TerminalWalletRouteWithChildren
   TerminalIndexRoute: typeof TerminalIndexRoute
@@ -331,6 +371,7 @@ interface TerminalRouteChildren {
 
 const TerminalRouteChildren: TerminalRouteChildren = {
   TerminalCoinRoute: TerminalCoinRoute,
+  TerminalLsRoute: TerminalLsRoute,
   TerminalMarketRoute: TerminalMarketRoute,
   TerminalWalletRoute: TerminalWalletRouteWithChildren,
   TerminalIndexRoute: TerminalIndexRoute,
@@ -346,6 +387,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   MakemoneyRoute: MakemoneyRoute,
   TerminalRoute: TerminalRouteWithChildren,
+  TrusttradeRoute: TrusttradeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

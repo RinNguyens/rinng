@@ -31,6 +31,7 @@ from rinng.analysis import (
     wyckoff,
 )
 from rinng.analysis.structure import swing_table
+from rinng.web import positioning, wyckoff_plan
 
 BULL, BEAR, POC, GREY, PURPLE, BLUE = (
     "#26a69a",
@@ -66,7 +67,16 @@ def candles_json(ohlcv: pl.DataFrame) -> list[dict]:
 
 
 # Auto zigzag reversal threshold per timeframe: higher timeframes need bigger swings.
-ZIGZAG_AUTO = {"1m": 0.01, "5m": 0.015, "15m": 0.02, "1h": 0.03, "4h": 0.05, "1d": 0.08, "1w": 0.12}
+ZIGZAG_AUTO = {
+    "1m": 0.01,
+    "5m": 0.015,
+    "15m": 0.02,
+    "1h": 0.03,
+    "4h": 0.05,
+    "1d": 0.08,
+    "1w": 0.12,
+    "1M": 0.18,
+}
 
 
 WYCKOFF_CLUSTER_BARS = 10  # same-kind Wyckoff events closer than this merge into one label
@@ -84,6 +94,69 @@ def zigzag_threshold(value: str | float | None, tf: str | None) -> float:
 
 def _attrs(value: str | None) -> dict:
     return json.loads(value) if value else {}
+
+
+def clip_to(payload: dict, start: int) -> dict:
+    """Overlays computed on a longer history, cut to a window opening at `start` (seconds):
+    drop markers and points before it, and levels/zones that ended before it. A level or zone
+    that began earlier keeps its real start time (the chart draws it from the left edge)."""
+    out = dict(payload)
+    if "markers" in out:
+        out["markers"] = [m for m in out["markers"] if m["time"] >= start]
+    for key in ("levels", "zones"):
+        if key in out:
+            out[key] = [x for x in out[key] if x.get("t1") is None or x["t1"] >= start]
+    for key in ("lines", "histos"):
+        if key in out:
+            out[key] = [
+                {**s, "data": [d for d in s["data"] if d["time"] >= start]} for s in out[key]
+            ]
+    return out
+
+
+# Zigzag reversal that separates major legs (the impulse a Fibonacci retracement is drawn on):
+# far larger than ZIGZAG_AUTO, so pullbacks inside a trend do not start a new leg.
+MAJOR_LEG = {
+    "1m": 0.02,
+    "5m": 0.03,
+    "15m": 0.04,
+    "1h": 0.06,
+    "4h": 0.1,
+    "1d": 0.18,
+    "1w": 0.35,
+    "1M": 0.5,
+}
+
+
+def major_leg(o: pl.DataFrame, tf: str, start: int) -> dict | None:
+    """The major leg behind the window's extreme, for the auto Fibonacci.
+
+    End (b, Fibonacci 0): the window's highest high or lowest low, whichever came later.
+    Start (a, Fibonacci 1): the major zigzag pivot of the other kind right before it, searched
+    in the whole history `o`, so the leg may begin before the window (e.g. the cycle low under
+    an all-time high). None when no such pivot exists (the chart then falls back to the
+    window's own high and low)."""
+    high, low = o["high"].to_numpy(), o["low"].to_numpy()
+    times = o["open_time"]
+    s = int(np.searchsorted(np.array([ts(t) for t in times]), start))
+    if s >= o.height:
+        return None
+    hi, lo = s + int(np.argmax(high[s:])), s + int(np.argmin(low[s:]))
+    down = lo > hi
+    end = lo if down else hi
+    before = [
+        p
+        for p in elliott.zigzag_pivots(high, low, pct=MAJOR_LEG[tf])
+        if p[0] < end and p[1] == ("H" if down else "L")
+    ]
+    if not before:
+        return None
+    i0, _, p0, _ = before[-1]
+    return {
+        "a": {"t": ts(times[i0]), "p": p0},
+        "b": {"t": ts(times[end]), "p": float(low[end] if down else high[end])},
+        "down": down,
+    }
 
 
 def _zone(e: dict, color: str, label: str, style: str = "solid") -> dict:
@@ -359,7 +432,8 @@ def lens_wyckoff(o: pl.DataFrame, ctx: dict) -> dict:
             }
         )
     zones = []
-    for e in wyckoff.trading_ranges(o).to_dicts():
+    ranges = wyckoff.trading_ranges(o)
+    for e in ranges.to_dicts():
         if e["kind"] == "trading_range":
             zones.append(_zone(e, BLUE, "range", "light"))
         else:
@@ -376,12 +450,14 @@ def lens_wyckoff(o: pl.DataFrame, ctx: dict) -> dict:
                     "_px": low[i] if up else high[i],
                 }
             )
+    events = list(wy)
     markers = _merge_clusters(wy, gap=WYCKOFF_CLUSTER_BARS)
     zz_threshold = zigzag_threshold(ctx.get("zigzag"), ctx.get("tf"))
     piv = elliott.pivots(o, threshold=zz_threshold, running=True)
     line = [{"time": ts(times[p[0]]), "value": p[2]} for p in piv]
     cands = elliott.impulse_candidates(o, threshold=zz_threshold, nested=True)
-    for c in elliott.best_impulses(cands):
+    impulses = elliott.best_impulses(cands)
+    for c, abc in zip(impulses, elliott.corrections(impulses, piv), strict=True):
         a = c["attrs"]
         up = a["direction"] == "up"
         idx = a["indices"]
@@ -398,7 +474,6 @@ def lens_wyckoff(o: pl.DataFrame, ctx: dict) -> dict:
                     "text": f"5 ({pct}%)" if n == 5 else str(n),
                 }
             )
-        abc = elliott.correction_after(idx, piv)
         if abc is None:
             continue
         names = {"zigzag": "zigzag", "flat": "flat", "expanded_flat": "exp. flat"}
@@ -424,6 +499,8 @@ def lens_wyckoff(o: pl.DataFrame, ctx: dict) -> dict:
     return {
         "markers": markers,
         "zones": zones,
+        # The chart draws the plan's setups itself (web/src/lib/position-overlay.ts).
+        "plan": wyckoff_plan.plan(o, piv, impulses, ranges, events),
         "lines": [{"name": "zigzag", "color": PURPLE, "pane": 0, "data": line}],
         "legend": [
             [BULL, "SC: selling climax; spring"],
@@ -526,9 +603,53 @@ def lens_indicators(o: pl.DataFrame, ctx: dict) -> dict:
     }
 
 
+LS_LIQUIDITY = 2  # untaken BSL above / SSL below drawn on the L/S chart, per side
+
+
+def lens_ls(o: pl.DataFrame, ctx: dict) -> dict:
+    """L/S: one chart for taking a long or a short. The Wyckoff / Elliott plan (position boxes,
+    the range and the zigzag it reads), the nearest untaken liquidity above and below (where
+    stops sit), and the positioning panes: funding, open interest, long/short accounts, CVD,
+    with their readings (rinng.web.positioning)."""
+    wy = lens_wyckoff(o, ctx)
+    close = float(o["close"][-1])
+    lv = liquidity.liquidity_levels(o).filter(pl.col("invalidated_at").is_null())
+    above = lv.filter((pl.col("kind") == "liquidity_bsl") & (pl.col("price_low") > close))
+    below = lv.filter((pl.col("kind") == "liquidity_ssl") & (pl.col("price_low") < close))
+    levels = [
+        {
+            "t0": ts(e["event_time"]),
+            "t1": None,
+            "price": e["price_low"],
+            "color": BULL if e["kind"] == "liquidity_bsl" else BEAR,
+            "label": "BSL" if e["kind"] == "liquidity_bsl" else "SSL",
+            "dash": True,
+        }
+        for e in above.sort("price_low").head(LS_LIQUIDITY).to_dicts()
+        + below.sort("price_low", descending=True).head(LS_LIQUIDITY).to_dicts()
+    ]
+    der = lens_derivatives(o, ctx)
+    legend = [
+        [BULL, "▲ LONG / ▼ SHORT boxes: entry zone, SL, TP1, TP2 from the plan below"],
+        [BLUE, "Wyckoff trading range; purple: zigzag, 1–5 Elliott; orange: A-B-C"],
+        [GREY, f"dashed BSL / SSL: nearest {LS_LIQUIDITY} untaken highs above / lows below"],
+        *der["legend"],
+    ]
+    return {
+        "markers": wy["markers"],
+        "zones": wy["zones"],
+        "levels": levels,
+        "plan": wy["plan"],
+        "positioning": positioning.positioning(o, ctx),
+        "lines": wy["lines"] + der["lines"],
+        "histos": der["histos"],
+        "legend": legend,
+    }
+
+
 # Bars of lookahead per timeframe: 5m ≈ 4 hours, 15m/1h ≈ half a day/2 days, 4h ≈ 7 days,
-# 1d ≈ 1 month.
-HORIZON = {"5m": 48, "15m": 48, "1h": 48, "4h": 42, "1d": 30, "1w": 12}
+# 1d ≈ 1 month, 1w ≈ a quarter, 1M ≈ a year.
+HORIZON = {"5m": 48, "15m": 48, "1h": 48, "4h": 42, "1d": 30, "1w": 12, "1M": 12}
 CONE = "#42a5f5"
 
 
@@ -657,6 +778,7 @@ LENSES = {
     "derivatives": ("Derivatives & CVD", lens_derivatives),
     "indicators": ("Indicators", lens_indicators),
     "forecast": ("Projection", lens_forecast),
+    "ls": ("L/S", lens_ls),
 }
 
 

@@ -1,4 +1,5 @@
 import type { Severity } from "@/lib/scan"
+import { mark, t } from "@/lib/i18n"
 
 const STYLE: Record<Severity, string> = {
   high: "bg-sev-high text-background",
@@ -6,12 +7,12 @@ const STYLE: Record<Severity, string> = {
   low: "bg-sev-low text-sev-low-foreground",
 }
 
-const WORD: Record<Severity, string> = { high: "HIGH", medium: "MED", low: "LOW" }
+const WORD: Record<Severity, string> = { high: mark("HIGH"), medium: mark("MED"), low: mark("LOW") }
 
 export function SevPill({ severity }: { severity: Severity }) {
   return (
     <span className={`rounded px-1.5 py-0.5 font-mono text-[10px] tracking-wider ${STYLE[severity]}`}>
-      {WORD[severity]}
+      {t(WORD[severity])}
     </span>
   )
 }

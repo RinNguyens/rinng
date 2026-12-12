@@ -2,6 +2,7 @@
 // its own lens, or stays empty until a chart is dropped in. Saved in the browser's localStorage.
 import { useCallback, useEffect, useState } from "react"
 import { COMBOS, comboWorkspace } from "./combos"
+import { mark, t } from "./i18n"
 
 export type PanelCfg = {
   id: string
@@ -27,27 +28,27 @@ export const LAYOUTS: Record<
   LayoutKey,
   { label: string; cols: string; rows: string; areas: Array<string>; n: number }
 > = {
-  "1": { label: "Single", cols: "1fr", rows: "1fr", areas: ["s0"], n: 1 },
-  "2": { label: "2 columns", cols: "1fr 1fr", rows: "1fr", areas: ["s0 s1"], n: 2 },
-  "2v": { label: "2 rows", cols: "1fr", rows: "1fr 1fr", areas: ["s0", "s1"], n: 2 },
+  "1": { label: mark("Single"), cols: "1fr", rows: "1fr", areas: ["s0"], n: 1 },
+  "2": { label: mark("2 columns"), cols: "1fr 1fr", rows: "1fr", areas: ["s0 s1"], n: 2 },
+  "2v": { label: mark("2 rows"), cols: "1fr", rows: "1fr 1fr", areas: ["s0", "s1"], n: 2 },
   "1+2": {
-    label: "1 large + 2",
+    label: mark("1 large + 2"),
     cols: "3fr 2fr",
     rows: "1fr 1fr",
     areas: ["s0 s1", "s0 s2"],
     n: 3,
   },
   "1|2": {
-    label: "1 + 2 halves",
+    label: mark("1 + 2 halves"),
     cols: "1fr 1fr",
     rows: "1fr 1fr",
     areas: ["s0 s1", "s0 s2"],
     n: 3,
   },
-  "3": { label: "3 columns", cols: "1fr 1fr 1fr", rows: "1fr", areas: ["s0 s1 s2"], n: 3 },
+  "3": { label: mark("3 columns"), cols: "1fr 1fr 1fr", rows: "1fr", areas: ["s0 s1 s2"], n: 3 },
   "2x2": { label: "2×2", cols: "1fr 1fr", rows: "1fr 1fr", areas: ["s0 s1", "s2 s3"], n: 4 },
   "1+3": {
-    label: "1 top + 3",
+    label: mark("1 top + 3"),
     cols: "1fr 1fr 1fr",
     rows: "3fr 2fr",
     areas: ["s0 s0 s0", "s1 s2 s3"],
@@ -62,76 +63,104 @@ export const LAYOUTS: Record<
   },
 }
 
-export const DAYS = [14, 30, 90, 180, 365, 1000, 2000]
+export const DAYS = [14, 30, 90, 180, 365, 1000, 2000, 3000]
+export const MONTHLY_DAYS = 3000 // 1M: ~100 candles, the whole history of most perps
 
 // Chart presets to drag from the library into a slot.
 export type Preset = Omit<PanelCfg, "id"> & { title: string; hint: string }
 export const PRESETS: Array<Preset> = [
   {
-    title: "SMC structure",
-    hint: "Swing, BOS/CHoCH, OB, FVG, premium/discount",
+    title: mark("SMC structure"),
+    hint: mark("Swing, BOS/CHoCH, OB, FVG, premium/discount"),
     lens: "structure",
     tf: "1d",
     days: 365,
     period: "week",
   },
   {
-    title: "Liquidity",
-    hint: "BSL/SSL, EQH/EQL, sweep",
+    title: mark("SMC structure 1M"),
+    hint: mark("Monthly swings, BOS/CHoCH, OB, FVG over the whole history"),
+    lens: "structure",
+    tf: "1M",
+    days: MONTHLY_DAYS,
+    period: "week",
+  },
+  {
+    title: mark("Liquidity"),
+    hint: mark("BSL/SSL, EQH/EQL, sweep"),
     lens: "liquidity",
     tf: "1d",
     days: 365,
     period: "week",
   },
   {
-    title: "Weekly volume profile",
-    hint: "Buy/sell profile, POC, D/P/b/DD, naked POC",
+    title: mark("Weekly volume profile"),
+    hint: mark("Buy/sell profile, POC, D/P/b/DD, naked POC"),
     lens: "profile",
     tf: "1d",
     days: 365,
     period: "week",
   },
   {
-    title: "Weekly volume profile (1D)",
-    hint: "One profile per week on 1D candles",
+    title: mark("Weekly volume profile (1D)"),
+    hint: mark("One profile per week on 1D candles"),
     lens: "profile",
     tf: "1d",
     days: 365,
     period: "week",
   },
   {
-    title: "Wyckoff / Elliott",
-    hint: "SC/BC, spring/UT, trading range, zigzag",
+    title: mark("Wyckoff / Elliott"),
+    hint: mark("SC/BC, spring/UT, trading range, zigzag"),
     lens: "wyckoff",
     tf: "1d",
     days: 365,
     period: "week",
   },
   {
-    title: "Derivatives & CVD",
-    hint: "Funding, OI, long/short, CVD",
+    title: mark("Derivatives & CVD"),
+    hint: mark("Funding, OI, long/short, CVD"),
     lens: "derivatives",
     tf: "1d",
     days: 365,
     period: "week",
   },
   {
-    title: "Projection",
-    hint: "Probability cone, median path, touch odds for key levels",
+    title: mark("Projection"),
+    hint: mark("Probability cone, median path, touch odds for key levels"),
     lens: "forecast",
     tf: "1d",
     days: 365,
     period: "week",
   },
   {
-    title: "Indicators",
-    hint: "EMA 21/50/200, RSI, MACD, delta",
+    title: mark("Indicators"),
+    hint: mark("EMA 21/50/200, RSI, MACD, delta"),
     lens: "indicators",
     tf: "1d",
     days: 365,
     period: "week",
   },
+  {
+    title: "L/S",
+    hint: mark("Long / Short plan with entry, SL, TP, funding, OI, long/short accounts, CVD"),
+    lens: "ls",
+    tf: "4h",
+    days: 180,
+    period: "week",
+  },
 ]
+
+// Window of the L/S chart per timeframe: the same as GET /api/plan (PLAN_DAYS in
+// src/rinng/service.py), so its plan is the one the multi-timeframe table shows.
+export const LS_DAYS: Record<string, number> = {
+  "5m": 7,
+  "15m": 14,
+  "1h": 60,
+  "4h": 180,
+  "1d": 365,
+  "1w": 1500,
+}
 
 let counter = 0
 export function newId() {
@@ -149,7 +178,7 @@ function defaults(): Array<Workspace> {
   return [
     {
       id: newId(),
-      name: "Overview",
+      name: mark("Overview"),
       layout: "2x2",
       slots: [P(0), P(2), P(1), P(5)],
     },
@@ -216,7 +245,7 @@ export function duplicateAfter(
   const copy: Workspace = {
     ...src,
     id: newId(),
-    name: `${src.name} copy`.slice(0, NAME_MAX),
+    name: t("{name} copy", { name: t(src.name) }).slice(0, NAME_MAX),
     slots: src.slots.map((s) => (s ? { ...s, id: newId() } : null)),
   }
   return { next: [...all.slice(0, i + 1), copy, ...all.slice(i + 1)], id: copy.id }
@@ -280,7 +309,7 @@ export function useWorkspaces() {
     add: () => {
       const w: Workspace = {
         id: newId(),
-        name: `Tab ${workspaces.length + 1}`,
+        name: t("Tab {n}", { n: workspaces.length + 1 }),
         layout: "2",
         slots: [null, null],
       }

@@ -23,6 +23,7 @@ import { live, useBarClose, useLiveQuote, useLiveState } from "@/lib/live"
 import type { LiveBar } from "@/lib/live"
 import { RinngOverlay } from "@/lib/overlay"
 import { cn } from "@/lib/utils"
+import { mark, t } from "@/lib/i18n"
 
 const TF = "5m"
 const BAR = 300 // seconds in one candle
@@ -31,12 +32,12 @@ const DOWN = "#ef5350"
 const HISTORY = 132 // candles in view before the projection (11 hours)
 
 const LAYERS: Array<{ id: string; label: string; color: string }> = [
-  { id: "structure", label: "Structure", color: UP },
-  { id: "liquidity", label: "Liquidity", color: "#ab47bc" },
-  { id: "profile", label: "Profile", color: "#ff9800" },
+  { id: "structure", label: mark("Structure"), color: UP },
+  { id: "liquidity", label: mark("Liquidity"), color: "#ab47bc" },
+  { id: "profile", label: mark("Profile"), color: "#ff9800" },
   { id: "ema", label: "EMA", color: "#42a5f5" },
-  { id: "projection", label: "Projection", color: "#90caf9" },
-  { id: "setups", label: "Setups", color: "#e0e0e0" },
+  { id: "projection", label: mark("Projection"), color: "#90caf9" },
+  { id: "setups", label: mark("Setups"), color: "#e0e0e0" },
 ]
 const STORE = "rinng.desk.layers"
 
@@ -95,8 +96,8 @@ export function LiveDesk({
   // Without the live feed nothing announces a candle close: ask again every minute.
   useEffect(() => {
     if (state !== "static" && state !== "offline") return
-    const t = setInterval(() => setRev((n) => n + 1), 60_000)
-    return () => clearInterval(t)
+    const iv = setInterval(() => setRev((n) => n + 1), 60_000)
+    return () => clearInterval(iv)
   }, [state])
 
   useEffect(() => {
@@ -129,7 +130,9 @@ export function LiveDesk({
       <div className="grid grid-cols-1 xl:grid-cols-3">
         <div className="flex h-[480px] min-w-0 flex-col xl:col-span-2 xl:h-[660px]">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-foreground/10 px-3 py-2">
-            <span className="font-heading text-sm font-medium">Live desk</span>
+            <span className="font-heading text-sm font-medium">
+              {t("Live desk")}
+            </span>
             <Badge variant="outline" className="font-heading text-[10px]">
               5m
             </Badge>
@@ -160,7 +163,7 @@ export function LiveDesk({
                       opacity: layers[l.id] ? 1 : 0.3,
                     }}
                   />
-                  {l.label}
+                  {t(l.label)}
                 </button>
               ))}
             </div>
@@ -231,8 +234,8 @@ export function LivePrice({
 export function CandleClock() {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(t)
+    const iv = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(iv)
   }, [])
   const into = (now / 1000) % BAR
   const left = Math.ceil(BAR - into)
@@ -244,7 +247,9 @@ export function CandleClock() {
           style={{ width: `${(into / BAR) * 100}%` }}
         />
       </span>
-      closes in {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
+      {t("closes in {time}", {
+        time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`,
+      })}
     </span>
   )
 }
@@ -327,9 +332,9 @@ function DeskChart({
     const place = () => {
       const d = dot.current
       const bar = running.current
-      const t = bar?.time ?? closed.current.time
+      const at = bar?.time ?? closed.current.time
       const p = bar ? (shown.current ?? bar.close) : closed.current.close
-      const x = t ? chart.timeScale().timeToCoordinate(t as Time) : null
+      const x = at ? chart.timeScale().timeToCoordinate(at as Time) : null
       const y = candles.priceToCoordinate(p)
       if (!d) return
       if (x == null || y == null) {
@@ -510,9 +515,9 @@ function DeskChart({
 // ----------------------------------------------------------------- agents
 
 const STANCE = {
-  buy: { label: "Buy", cls: "bg-up/15 text-up" },
-  sell: { label: "Sell", cls: "bg-down/15 text-down" },
-  wait: { label: "Wait", cls: "bg-muted text-muted-foreground" },
+  buy: { label: mark("Buy"), cls: "bg-up/15 text-up" },
+  sell: { label: mark("Sell"), cls: "bg-down/15 text-down" },
+  wait: { label: mark("Wait"), cls: "bg-muted text-muted-foreground" },
 } as const
 
 // Bar that grows from the centre: left = sell, right = buy.
@@ -542,21 +547,26 @@ function AgentPanel({ data }: { data: Desk }) {
   const [open, setOpen] = useState<string | null>(null)
   const title =
     v.lean === "long"
-      ? "Leaning long"
+      ? t("Leaning long")
       : v.lean === "short"
-        ? "Leaning short"
-        : "No clear edge"
+        ? t("Leaning short")
+        : t("No clear edge")
   const at = data.candles.at(-1)?.time
   return (
     <div className="space-y-4 p-4">
       <section className="space-y-2">
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-xs text-muted-foreground">
-            Agent consensus · 5m
+            {t("Agent consensus · 5m")}
           </span>
           <span className="font-heading text-[11px] text-muted-foreground">
             {at
-              ? `candle ${new Date((at + BAR) * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+              ? t("candle {time}", {
+                  time: new Date((at + BAR) * 1000).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  }),
+                })
               : ""}
           </span>
         </div>
@@ -580,9 +590,9 @@ function AgentPanel({ data }: { data: Desk }) {
         </div>
         <Lean score={v.score} className="h-2" />
         <div className="flex justify-between font-heading text-[11px] text-muted-foreground">
-          <span className="text-down">{v.sell} sell</span>
-          <span>{v.wait} wait</span>
-          <span className="text-up">{v.buy} buy</span>
+          <span className="text-down">{t("{n} sell", { n: v.sell })}</span>
+          <span>{t("{n} wait", { n: v.wait })}</span>
+          <span className="text-up">{t("{n} buy", { n: v.buy })}</span>
         </div>
       </section>
 
@@ -600,7 +610,7 @@ function AgentPanel({ data }: { data: Desk }) {
 
       <section className="space-y-2">
         <div className="text-xs text-muted-foreground">
-          Setups if price gets there
+          {t("Setups if price gets there")}
         </div>
         {data.scenarios.map((s, i) => (
           <Setup key={s.side} s={s} total={v.total} index={i} />
@@ -608,10 +618,10 @@ function AgentPanel({ data }: { data: Desk }) {
       </section>
 
       <p className="text-[11px] leading-snug text-muted-foreground">
-        Rule-based readings of closed 5m candles, refreshed at every candle
-        close. Touch odds come from the projection and are measured from the
-        current price over the next {data.forecast?.horizon ?? 48} candles. Not
-        trading advice.
+        {t(
+          "Rule-based readings of closed 5m candles, refreshed at every candle close. Touch odds come from the projection and are measured from the current price over the next {n} candles. Not trading advice.",
+          { n: data.forecast?.horizon ?? 48 }
+        )}
       </p>
     </div>
   )
@@ -640,7 +650,7 @@ function AgentRow({
       <div className="flex items-center gap-2">
         <span className="min-w-0 flex-1 truncate text-sm">{a.name}</span>
         <span className="font-heading text-[10px] text-muted-foreground tabular-nums">
-          conf {Math.round(a.confidence * 100)}%
+          {t("conf {pct}%", { pct: Math.round(a.confidence * 100) })}
         </span>
         <span
           className={cn(
@@ -648,7 +658,7 @@ function AgentRow({
             st.cls
           )}
         >
-          {st.label}
+          {t(st.label)}
         </span>
       </div>
       <Lean score={a.score} className="mt-2" />
@@ -695,11 +705,18 @@ function Setup({
             long ? "text-up" : "text-down"
           )}
         >
-          {long ? "Long" : "Short"} setup
+          {long ? t("Long setup") : t("Short setup")}
         </span>
         <span className="text-[11px] text-muted-foreground">
-          {s.aligned ? "with the lean" : "against the lean"} · {s.favor}/{total}{" "}
-          agents
+          {s.aligned
+            ? t("with the lean · {favor}/{total} agents", {
+                favor: s.favor,
+                total,
+              })
+            : t("against the lean · {favor}/{total} agents", {
+                favor: s.favor,
+                total,
+              })}
         </span>
         <span className="ml-auto font-heading text-xs tabular-nums">
           R:R {s.rr == null ? "—" : num(s.rr, 1)}
@@ -707,25 +724,28 @@ function Setup({
       </div>
       <div className="grid grid-cols-[1.6fr_1fr_1.2fr] gap-2 font-heading text-xs tabular-nums">
         <Cell
-          k="Entry zone"
+          k={t("Entry zone")}
           v={`${price(s.zone[0])} – ${price(s.zone[1])}`}
           sub={s.zone_label}
         />
         <Cell
-          k="Invalidation"
+          k={t("Invalidation")}
           v={price(s.stop)}
-          sub={`touch ${odds(s.p_stop)}`}
+          sub={t("touch {p}", { p: odds(s.p_stop) })}
         />
         <Cell
-          k="Target"
+          k={t("Target")}
           v={price(s.target)}
-          sub={`${s.target_label} · touch ${odds(s.p_target)}`}
+          sub={t("{label} · touch {p}", {
+            label: s.target_label,
+            p: odds(s.p_target),
+          })}
         />
       </div>
       <p className="text-xs leading-snug text-muted-foreground">
         {s.trigger}
         {s.p_entry != null
-          ? ` (${odds(s.p_entry)} chance price gets there).`
+          ? ` ${t("({p} chance price gets there).", { p: odds(s.p_entry) })}`
           : "."}
       </p>
     </div>

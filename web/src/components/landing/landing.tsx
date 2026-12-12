@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { Fragment, useEffect, useRef, useState } from "react"
 import { Link } from "@tanstack/react-router"
 import { HugeiconsIcon } from "@hugeicons/react"
 import {
@@ -13,6 +13,8 @@ import {
   Layers01Icon,
 } from "@hugeicons/core-free-icons"
 import { COMBOS } from "@/lib/combos"
+import { mark, t } from "@/lib/i18n"
+import { LangToggle } from "@/components/lang-toggle"
 import { LENSES, LensDiagram, SandSwap } from "./lenses"
 import { Pipeline } from "./pipeline"
 import { BoomerangVideoBg } from "./boomerang"
@@ -44,44 +46,60 @@ import "./landing.css"
 const GITHUB = "https://github.com/RinNguyens/rinng"
 
 const NAV = [
-  { label: "Pipeline", href: "#pipeline" },
-  { label: "Modules", href: "#lenses" },
-  { label: "Combos", href: "#combos" },
-  { label: "Wallet check", href: "#wallet" },
-  { label: "Quick start", href: "#start" },
+  { label: mark("Pipeline"), href: "#pipeline" },
+  { label: mark("Modules"), href: "#lenses" },
+  { label: mark("Combos"), href: "#combos" },
+  { label: mark("Wallet check"), href: "#wallet" },
+  { label: mark("Quick start"), href: "#start" },
 ]
 
 const STEPS = [
-  { title: "Collect", text: "Backfill years of history, then a 24/7 collector keeps every bar, funding print and liquidation." },
-  { title: "Store", text: "Bars land as Parquet on your disk, queried with DuckDB and checked against the other exchange." },
-  { title: "Analyse", text: "Nine modules write features and events for every timeframe from 15m to 1w." },
-  { title: "Read", text: "The terminal streams the forming bar; heavier reads refresh when a bar closes." },
+  { title: mark("Collect"), text: mark("Backfill years of history, then a 24/7 collector keeps every bar, funding print and liquidation.") },
+  { title: mark("Store"), text: mark("Bars land as Parquet on your disk, queried with DuckDB and checked against the other exchange.") },
+  { title: mark("Analyse"), text: mark("Nine modules write features and events for every timeframe from 15m to 1w.") },
+  { title: mark("Read"), text: mark("The terminal streams the forming bar; heavier reads refresh when a bar closes.") },
 ]
 
 const COMMANDS = [
   ["git clone https://github.com/RinNguyens/rinng.git && cd rinng", ""],
-  ["uv sync", "install Python 3.12 and dependencies"],
-  ["uv run rinng backfill --start 2024-01-01", "download history"],
-  ["uv run rinng resample && uv run rinng analyze --timeframe 4h", "build timeframes, run the modules"],
-  ["pnpm --dir web install && pnpm --dir web build", "build the web terminal"],
-  ["uv run rinng live", "open http://127.0.0.1:8000"],
+  ["uv sync", mark("install Python 3.12 and dependencies")],
+  ["uv run rinng backfill --start 2024-01-01", mark("download history")],
+  ["uv run rinng resample && uv run rinng analyze --timeframe 4h", mark("build timeframes, run the modules")],
+  ["pnpm --dir web install && pnpm --dir web build", mark("build the web terminal")],
+  ["uv run rinng live", mark("open http://127.0.0.1:8000")],
 ] as const
 
 // the CLI, as the README lists it
 const CLI = [
-  ["check", "test both exchanges"],
-  ["backfill", "download dumps and REST data"],
-  ["resample", "1m to 15m, 1h, 4h, 1d, 1w"],
-  ["validate", "missing and duplicate bars"],
-  ["analyze", "write features and events"],
-  ["backtest", "train/test backtests"],
-  ["collect", "realtime collector"],
-  ["live", "collector + web app"],
+  ["check", mark("test both exchanges")],
+  ["backfill", mark("download dumps and REST data")],
+  ["resample", mark("1m to 15m, 1h, 4h, 1d, 1w")],
+  ["validate", mark("missing and duplicate bars")],
+  ["analyze", mark("write features and events")],
+  ["backtest", mark("train/test backtests")],
+  ["collect", mark("realtime collector")],
+  ["live", mark("collector + web app")],
 ] as const
 
 const Arrow = () => (
   <HugeiconsIcon icon={ArrowRight01Icon} size={14} strokeWidth={1} className="text-[#9a9a9a]" aria-hidden="true" />
 )
+
+/** Text with "\n" line breaks (one dictionary key per headline), drawn with <br/>; `br` is the
+ *  break's class (e.g. "hidden sm:block" for a break only on wider screens). */
+function Lines({ text, br }: { text: string; br?: string }) {
+  return text.split("\n").map((line, i) => (
+    <Fragment key={i}>
+      {i > 0 && (
+        <>
+          {" "}
+          <br className={br} />
+        </>
+      )}
+      {line}
+    </Fragment>
+  ))
+}
 
 // ---- hooks ----------------------------------------------------------------------------------
 function useReducedMotion() {
@@ -129,7 +147,7 @@ function PrimaryAction({ dark = false }: { dark?: boolean }) {
         <rect x="11.5" y="6" width="5" height="6" rx="0.5" fill="currentColor" />
       </svg>
       <span className={`relative z-10 text-[15px] font-medium transition-colors duration-500 ${hoverText}`}>
-        Open the terminal
+        {t("Open the terminal")}
       </span>
     </Link>
   )
@@ -187,39 +205,39 @@ const HERO_VIDEO = "/video/hero.mp4"
 
 const FOOTER_COLUMNS: Array<{ title: string; links: Array<{ label: string; href?: string; to?: "/terminal" }> }> = [
   {
-    title: "Product",
+    title: mark("Product"),
     links: [
       { label: "Terminal", to: "/terminal" },
-      { label: "Pipeline", href: "#pipeline" },
-      { label: "Analysis modules", href: "#lenses" },
-      { label: "Chart combos", href: "#combos" },
-      { label: "Wallet check", href: "#wallet" },
+      { label: mark("Pipeline"), href: "#pipeline" },
+      { label: mark("Analysis modules"), href: "#lenses" },
+      { label: mark("Chart combos"), href: "#combos" },
+      { label: mark("Wallet check"), href: "#wallet" },
     ],
   },
   {
-    title: "Project",
+    title: mark("Project"),
     links: [
       { label: "GitHub", href: "https://github.com/RinNguyens/rinng" },
       { label: "README", href: "https://github.com/RinNguyens/rinng#readme" },
-      { label: "Realtime plan", href: "https://github.com/RinNguyens/rinng/blob/main/docs/10-realtime-plan.md" },
-      { label: "Forecasting", href: "https://github.com/RinNguyens/rinng/blob/main/docs/11-forecasting.md" },
+      { label: mark("Realtime plan"), href: "https://github.com/RinNguyens/rinng/blob/main/docs/10-realtime-plan.md" },
+      { label: mark("Forecasting"), href: "https://github.com/RinNguyens/rinng/blob/main/docs/11-forecasting.md" },
     ],
   },
   {
-    title: "Data sources",
+    title: mark("Data sources"),
     links: [
-      { label: "Binance public data", href: "https://data.binance.vision" },
-      { label: "OKX public API", href: "https://www.okx.com/docs-v5/en/" },
-      { label: "DefiLlama prices", href: "https://defillama.com/docs/api" },
-      { label: "dRPC public nodes", href: "https://drpc.org" },
+      { label: mark("Binance public data"), href: "https://data.binance.vision" },
+      { label: mark("OKX public API"), href: "https://www.okx.com/docs-v5/en/" },
+      { label: mark("DefiLlama prices"), href: "https://defillama.com/docs/api" },
+      { label: mark("dRPC public nodes"), href: "https://drpc.org" },
     ],
   },
 ]
 
 const ROWS = [
-  { n: "01", label: "Collect", href: "#pipeline" },
-  { n: "02", label: "Analyse", href: "#lenses" },
-  { n: "03", label: "Check a wallet", href: "#wallet" },
+  { n: "01", label: mark("Collect"), href: "#pipeline" },
+  { n: "02", label: mark("Analyse"), href: "#lenses" },
+  { n: "03", label: mark("Check a wallet"), href: "#wallet" },
 ]
 
 function MotionToggle({ on, onToggle, dark = false }: { on: boolean; onToggle: () => void; dark?: boolean }) {
@@ -233,7 +251,7 @@ function MotionToggle({ on, onToggle, dark = false }: { on: boolean; onToggle: (
       }`}
     >
       <HugeiconsIcon icon={on ? PauseIcon : PlayIcon} size={14} aria-hidden="true" />
-      {on ? "Pause motion" : "Play motion"}
+      {on ? t("Pause motion") : t("Play motion")}
     </button>
   )
 }
@@ -264,8 +282,8 @@ export function Landing() {
 
   useEffect(() => {
     if (cycleHeld || cycleOff || !moving) return
-    const t = window.setTimeout(() => setLens((i) => (i + 1) % LENSES.length), 4000)
-    return () => window.clearTimeout(t)
+    const id = window.setTimeout(() => setLens((i) => (i + 1) % LENSES.length), 4000)
+    return () => window.clearTimeout(id)
   }, [lens, cycleHeld, cycleOff, moving])
 
   useEffect(() => {
@@ -294,13 +312,13 @@ export function Landing() {
         href="#pipeline"
         className="sr-only z-[70] rounded-md bg-[#111] px-4 py-3 font-mono text-xs tracking-widest text-white uppercase focus:not-sr-only focus:fixed focus:top-4 focus:left-4"
       >
-        Skip to content
+        {t("Skip to content")}
       </a>
 
       {/* ============ NAV: the dotted wordmark and the NHM columns ============ */}
       <header ref={nav} className="nav absolute inset-x-0 top-0 z-20">
         <div className="wrap pt-4">
-          <a href="#top" aria-label="rinng, back to top" className="relative block" style={{ aspectRatio: dotAspect(0.08) }}>
+          <a href="#top" aria-label={t("rinng, back to top")} className="relative block" style={{ aspectRatio: dotAspect(0.08) }}>
             <DotField running={moving} reduced={reduced} padY={0.08} />
           </a>
           <div
@@ -308,40 +326,28 @@ export function Landing() {
             style={{ ["--d" as string]: "500ms" }}
           >
             <p className="shrink-0 pr-5 leading-relaxed md:w-[15%] md:pr-0">
-              Quant
-              <br />
-              Analysis
-              <br />
-              Toolkit
+              <Lines text={t("Quant\nAnalysis\nToolkit")} />
             </p>
             <div className="hidden w-[5%] justify-center pt-[3px] md:flex" aria-hidden="true">
               <Arrow />
             </div>
             <p className="flex-1 leading-relaxed text-[#333] md:w-[30%] md:flex-none">
               <span className="hidden md:inline">
-                Reading crypto perpetuals
-                <br />
-                through structure, liquidity
-                <br />
-                and order flow.
+                <Lines text={t("Reading crypto perpetuals\nthrough structure, liquidity\nand order flow.")} />
               </span>
               <span className="md:hidden">
-                Reading crypto
-                <br />
-                perpetuals through
-                <br />
-                structure and flow.
+                <Lines text={t("Reading crypto\nperpetuals through\nstructure and flow.")} />
               </span>
             </p>
             <div className="hidden w-[5%] justify-center pt-[3px] md:flex" aria-hidden="true">
               <Arrow />
             </div>
-            <nav aria-label="Main" className="hidden w-[15%] md:block">
+            <nav aria-label={t("Main")} className="hidden w-[15%] md:block">
               <ul className="leading-relaxed">
                 {NAV.map((l) => (
                   <li key={l.href}>
                     <a href={l.href} className={navLink}>
-                      {l.label}
+                      {t(l.label)}
                     </a>
                   </li>
                 ))}
@@ -349,6 +355,9 @@ export function Landing() {
                   <Link to="/terminal" className={`${navLink} font-bold text-[#111]`}>
                     Terminal ↗
                   </Link>
+                </li>
+                <li className="py-1">
+                  <LangToggle tone="light" />
                 </li>
                 <li>
                   <button
@@ -358,14 +367,14 @@ export function Landing() {
                     className={`${navLink} cursor-pointer gap-1.5 tracking-[0.2em] uppercase`}
                   >
                     <HugeiconsIcon icon={motion ? PauseIcon : PlayIcon} size={11} aria-hidden="true" />
-                    {motion ? "Pause motion" : "Play motion"}
+                    {motion ? t("Pause motion") : t("Play motion")}
                   </button>
                 </li>
               </ul>
             </nav>
             <button
               type="button"
-              aria-label={menuOpen ? "Close menu" : "Open menu"}
+              aria-label={menuOpen ? t("Close menu") : t("Open menu")}
               aria-expanded={menuOpen}
               aria-controls="rl-menu"
               onClick={() => setMenuOpen((o) => !o)}
@@ -378,12 +387,12 @@ export function Landing() {
         </div>
         {menuOpen && (
           <div id="rl-menu" className="rl-in absolute top-full left-0 z-50 w-full border-b border-[#e4e4e4] bg-[#fcfcfc] shadow-xl md:hidden">
-            <nav aria-label="Mobile" className="wrap pt-2 pb-6">
+            <nav aria-label={t("Mobile")} className="wrap pt-2 pb-6">
               <ul className="font-mono text-sm tracking-[0.2em] uppercase">
                 {NAV.map((l) => (
                   <li key={l.href}>
                     <a href={l.href} onClick={() => setMenuOpen(false)} className="flex min-h-12 items-center text-[#333] hover:text-black hover:underline">
-                      {l.label}
+                      {t(l.label)}
                     </a>
                   </li>
                 ))}
@@ -394,6 +403,9 @@ export function Landing() {
                 </li>
                 <li>
                   <MotionToggle on={motion} onToggle={() => setMotion((m) => !m)} />
+                </li>
+                <li className="flex min-h-12 items-center">
+                  <LangToggle tone="light" />
                 </li>
               </ul>
             </nav>
@@ -416,13 +428,10 @@ export function Landing() {
           <div className="wrap relative z-10 flex flex-1 flex-col items-center">
             <div className="flex flex-col items-center pt-10 text-center md:pt-2">
               <h1 id="hero-h" className="font-serif text-4xl leading-[1.02] font-light tracking-tighter text-[#191919] sm:text-5xl md:text-6xl lg:text-[4.25rem]">
-                Quant analysis for
-                <br />
-                crypto perpetuals.
+                <Lines text={t("Quant analysis for\ncrypto perpetuals.")} />
               </h1>
               <p className="mt-5 max-w-sm text-sm leading-relaxed text-[#191919]/75 sm:max-w-lg md:mt-6 md:text-base">
-                rinng reads all ~790 USDT perps on Binance and OKX for structure, liquidity and order flow, on your
-                machine.
+                {t("rinng reads all ~790 USDT perps on Binance and OKX for structure, liquidity and order flow, on your machine.")}
               </p>
               <div className="mt-6 md:mt-7">
                 <PrimaryAction />
@@ -434,15 +443,15 @@ export function Landing() {
               <div className="border border-b-0 border-gray-200 bg-white/90 px-5 pt-7 shadow-sm backdrop-blur-sm sm:px-8 md:px-12 md:pt-8">
                 <div className="grid gap-6 sm:gap-8 md:grid-cols-2 md:gap-16">
                   <div>
-                    <p className="text-[11px] font-medium tracking-[0.2em] text-[#191919]/70 uppercase">What does rinng do?</p>
+                    <p className="text-[11px] font-medium tracking-[0.2em] text-[#191919]/70 uppercase">{t("What does rinng do?")}</p>
                     <p className="mt-3 font-serif text-2xl leading-tight font-light tracking-tight sm:text-[1.75rem]">
-                      One toolkit for <br className="hidden sm:block" />
-                      reading the tape
+                      <Lines text={t("One toolkit for\nreading the tape")} br="hidden sm:block" />
                     </p>
                   </div>
                   <p className="self-end text-sm leading-relaxed text-[#191919]/85 md:text-[15px]">
-                    An open-source quant toolkit for USDT perpetuals. It collects public market data, keeps it on your disk,
-                    and shows its work on every chart. No API keys, and it never places an order.
+                    {t(
+                      "An open-source quant toolkit for USDT perpetuals. It collects public market data, keeps it on your disk, and shows its work on every chart. No API keys, and it never places an order."
+                    )}
                   </p>
                 </div>
                 <div className="mt-5 h-px w-full bg-gray-200 sm:mt-6" aria-hidden="true" />
@@ -453,7 +462,7 @@ export function Landing() {
                         <span className="text-sm">
                           <span className="text-[#191919]/70">{r.n}</span>
                           <span className="mx-2 text-[#191919]/60" aria-hidden="true">/</span>
-                          <span className="font-medium">{r.label}</span>
+                          <span className="font-medium">{t(r.label)}</span>
                         </span>
                         <HugeiconsIcon
                           icon={ArrowRight01Icon}
@@ -476,13 +485,13 @@ export function Landing() {
           <Frame />
           <div className="wrap relative flex flex-1 flex-col justify-between gap-6 pt-16 pb-[72px] md:pt-20">
             <div>
-              <SectionLabel n="02">Pipeline</SectionLabel>
+              <SectionLabel n="02">{t("Pipeline")}</SectionLabel>
               <div className="mt-6 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
                 <h2 id="pipeline-h" className={`max-w-[820px] ${H2}`}>
-                  One pipeline from exchange data to a full market read
+                  {t("One pipeline from exchange data to a full market read")}
                 </h2>
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-                  <TextAction href={`${GITHUB}/blob/main/docs/10-realtime-plan.md`}>How the collector works</TextAction>
+                  <TextAction href={`${GITHUB}/blob/main/docs/10-realtime-plan.md`}>{t("How the collector works")}</TextAction>
                   <button
                     type="button"
                     onClick={() => setPulses((p) => !p)}
@@ -490,7 +499,7 @@ export function Landing() {
                     className="inline-flex min-h-11 cursor-pointer items-center gap-2 font-mono text-[10px] tracking-widest text-[#333] uppercase transition-colors duration-150 hover:text-black active:scale-[0.985]"
                   >
                     <HugeiconsIcon icon={pulses && moving ? PauseIcon : PlayIcon} size={14} aria-hidden="true" />
-                    {pulses && moving ? "Pause the flow" : "Play the flow"}
+                    {pulses && moving ? t("Pause the flow") : t("Play the flow")}
                   </button>
                 </div>
               </div>
@@ -519,9 +528,9 @@ export function Landing() {
                       aria-hidden="true"
                     />
                     <span className="font-mono text-[11px] tracking-wider text-[#111]">
-                      {String(i + 1).padStart(2, "0")} — {s.title}
+                      {String(i + 1).padStart(2, "0")} — {t(s.title)}
                     </span>
-                    <span className="mt-2 block text-[14px] leading-[1.6] text-[#555]">{s.text}</span>
+                    <span className="mt-2 block text-[14px] leading-[1.6] text-[#555]">{t(s.text)}</span>
                   </button>
                 </li>
               ))}
@@ -535,10 +544,10 @@ export function Landing() {
             <div className="flex flex-col justify-between gap-8 xl:flex-row xl:items-end">
               <div>
                 <SectionLabel n="03" dark>
-                  Analysis modules
+                  {t("Analysis modules")}
                 </SectionLabel>
                 <h2 id="lenses-h" className={`mt-6 max-w-[860px] ${H2}`}>
-                  Nine analysis lenses on one chart, each computed on your machine
+                  {t("Nine analysis lenses on one chart, each computed on your machine")}
                 </h2>
               </div>
               <div className="shrink-0">
@@ -550,14 +559,12 @@ export function Landing() {
                   ))}
                 </div>
                 <p className="mb-4 font-mono text-[10px] leading-relaxed tracking-widest text-[#9a9a9a] uppercase">
-                  It describes the market
-                  <br />
-                  It does not trade it
+                  <Lines text={t("It describes the market\nIt does not trade it")} />
                 </p>
                 <ul className="flex flex-wrap gap-2">
-                  {["Open source", "Local-first", "Read-only"].map((t) => (
-                    <li key={t} className="rounded-full border border-[#444] px-4 py-2 font-mono text-[10px] tracking-widest text-[#ccc] uppercase">
-                      {t}
+                  {[t("Open source"), t("Local-first"), t("Read-only")].map((tag) => (
+                    <li key={tag} className="rounded-full border border-[#444] px-4 py-2 font-mono text-[10px] tracking-widest text-[#ccc] uppercase">
+                      {tag}
                     </li>
                   ))}
                 </ul>
@@ -592,8 +599,8 @@ export function Landing() {
               <div className="flex flex-col md:col-span-7">
                 <div className="flex min-h-16 items-center justify-between gap-6 border-b border-[#262626] py-3">
                   <p className="text-[14px] leading-[1.5] text-[#cfcfcf]">
-                    <span className="mr-3 font-mono text-[10px] tracking-widest text-[#9a9a9a] uppercase">Lens {lensNo}</span>
-                    {LENSES[lens].line}
+                    <span className="mr-3 font-mono text-[10px] tracking-widest text-[#9a9a9a] uppercase">{t("Lens {n}", { n: lensNo })}</span>
+                    {t(LENSES[lens].line)}
                   </p>
                   <button
                     type="button"
@@ -602,7 +609,7 @@ export function Landing() {
                     className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 font-mono text-[10px] tracking-widest text-[#ccc] uppercase transition-colors duration-150 hover:text-white"
                   >
                     <HugeiconsIcon icon={cycleOff || !moving ? PlayIcon : PauseIcon} size={14} aria-hidden="true" />
-                    {cycleOff || !moving ? "Play" : "Pause"}
+                    {cycleOff || !moving ? t("Play") : t("Pause")}
                   </button>
                 </div>
                 <ul className="flex flex-1 flex-col">
@@ -618,7 +625,7 @@ export function Landing() {
                             active ? "text-white" : "text-[#8a8a8a] hover:text-[#dcdcdc]"
                           }`}
                         >
-                          <span className="text-[1.2rem] font-medium tracking-tight md:text-[1.4rem]">{l.name}</span>
+                          <span className="text-[1.2rem] font-medium tracking-tight md:text-[1.4rem]">{t(l.name)}</span>
                           <HugeiconsIcon
                             icon={ArrowUpRight01Icon}
                             size={20}
@@ -642,13 +649,13 @@ export function Landing() {
           <div className="wrap relative flex flex-1 flex-col gap-10 pt-16 pb-[72px] md:pt-20">
             <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
               <div>
-                <SectionLabel n="04">Chart combos</SectionLabel>
+                <SectionLabel n="04">{t("Chart combos")}</SectionLabel>
                 <h2 id="combos-h" className={`mt-6 max-w-[780px] ${H2}`}>
-                  Seven chart combos, each built to answer one question
+                  {t("Seven chart combos, each built to answer one question")}
                 </h2>
               </div>
               <p className="max-w-[300px] text-[14px] leading-[1.6] text-[#555]">
-                Each opens as a tab of linked charts with a suggested reading order.
+                {t("Each opens as a tab of linked charts with a suggested reading order.")}
               </p>
             </div>
             <ul className="grid flex-1 gap-px overflow-hidden rounded-lg border border-[#e4e4e4] bg-[#e4e4e4] sm:grid-cols-2 lg:grid-cols-4">
@@ -661,7 +668,7 @@ export function Landing() {
                     <div>
                       <p className="flex items-center justify-between gap-3 font-mono text-[10px] tracking-widest text-[#666] uppercase">
                         <span>
-                          {String(i + 1).padStart(2, "0")} · {c.title}
+                          {String(i + 1).padStart(2, "0")} · {t(c.title)}
                         </span>
                         <HugeiconsIcon
                           icon={ArrowUpRight01Icon}
@@ -671,7 +678,7 @@ export function Landing() {
                           aria-hidden="true"
                         />
                       </p>
-                      <p className="mt-4 font-serif text-[1.35rem] leading-[1.25] font-light text-[#111]">{c.question}</p>
+                      <p className="mt-4 font-serif text-[1.35rem] leading-[1.25] font-light text-[#111]">{t(c.question)}</p>
                     </div>
                     <p className="flex flex-wrap gap-1.5">
                       {c.charts.map((ch, k) => (
@@ -688,9 +695,9 @@ export function Landing() {
                   to="/terminal"
                   className="group flex w-full flex-col justify-end gap-4 bg-[#111] p-6 text-white transition-[translate] duration-200 hover:-translate-y-0.5"
                 >
-                  <p className="font-mono text-[10px] tracking-widest text-[#aaa] uppercase">In the terminal</p>
+                  <p className="font-mono text-[10px] tracking-widest text-[#aaa] uppercase">{t("In the terminal")}</p>
                   <p className="font-serif text-[1.6rem] leading-[1.2] font-light">
-                    Open a combo from the chart library
+                    {t("Open a combo from the chart library")}
                     <HugeiconsIcon
                       icon={ArrowRight01Icon}
                       size={22}
@@ -708,7 +715,7 @@ export function Landing() {
         {/* ============ WALLET CHECK ============ */}
         <section id="wallet" aria-labelledby="wallet-h" className="relative border-t border-[#e4e4e4] bg-[#fcfcfc]">
           <Frame />
-          <WalletSection label={<SectionLabel n="05">Wallet check</SectionLabel>} h2Class={H2} running={moving} reduced={reduced} />
+          <WalletSection label={<SectionLabel n="05">{t("Wallet check")}</SectionLabel>} h2Class={H2} running={moving} reduced={reduced} />
         </section>
 
         {/* ============ QUICK START ============ */}
@@ -717,18 +724,18 @@ export function Landing() {
           <div className="wrap relative grid items-start gap-12 pt-16 pb-20 md:grid-cols-12 md:gap-x-6 md:pt-20">
             <div className="flex flex-col gap-10 md:col-span-5">
               <div>
-                <SectionLabel n="06">Quick start</SectionLabel>
+                <SectionLabel n="06">{t("Quick start")}</SectionLabel>
                 <h2 id="start-h" className={`mt-6 ${H2}`}>
-                  From clone to live charts in six commands
+                  {t("From clone to live charts in six commands")}
                 </h2>
               </div>
               <div>
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-6">
                   {[
-                    ["Runs on", "macOS or Linux"],
-                    ["Needs", "uv, Node 22, pnpm"],
-                    ["Data", "Public Binance and OKX"],
-                    ["Licence", "MIT"],
+                    [t("Runs on"), t("macOS or Linux")],
+                    [t("Needs"), "uv, Node 22, pnpm"],
+                    [t("Data"), t("Public Binance and OKX")],
+                    [t("Licence"), "MIT"],
                   ].map(([k, v]) => (
                     <div key={k}>
                       <dt className="font-mono text-[10px] tracking-widest text-[#666] uppercase">{k}</dt>
@@ -737,7 +744,7 @@ export function Landing() {
                   ))}
                 </dl>
                 <p className="mt-8 max-w-[420px] text-[13px] leading-[1.6] text-[#555]">
-                  rinng only analyses and backtests. It never places an order, and nothing it shows is investment advice.
+                  {t("rinng only analyses and backtests. It never places an order, and nothing it shows is investment advice.")}
                 </p>
               </div>
             </div>
@@ -756,22 +763,22 @@ export function Landing() {
                   className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 font-mono text-[11px] text-[#bbb] transition-colors duration-150 hover:text-white active:scale-[0.985]"
                 >
                   <HugeiconsIcon icon={copied ? Tick02Icon : Copy01Icon} size={14} aria-hidden="true" />
-                  {copied ? "Copied" : "Copy commands"}
+                  {copied ? t("Copied") : t("Copy commands")}
                 </button>
               </div>
               <pre className="flex-1 overflow-x-auto px-5 py-5 font-mono text-[12.5px] leading-[1.85] break-words whitespace-pre-wrap text-[#e6e6e6] sm:whitespace-pre md:text-[13px]">
                 {COMMANDS.map(([cmd, note]) => (
                   <span key={cmd} className="block">
-                    {note && <span className="block text-[#8f8f8f]"># {note}</span>}
+                    {note && <span className="block text-[#8f8f8f]"># {t(note)}</span>}
                     <span className="text-[var(--rl-blue-soft)]">$ </span>
                     {cmd}
                   </span>
                 ))}
-                <span className="mt-4 block text-[#8f8f8f]"># every command: uv run rinng &lt;command&gt; --help</span>
+                <span className="mt-4 block text-[#8f8f8f]"># {t("every command: {cmd}", { cmd: "uv run rinng <command> --help" })}</span>
                 {CLI.map(([cmd, what]) => (
                   <span key={cmd} className="block">
                     <span className="inline-block w-[10ch] text-[#e6e6e6]">{cmd}</span>
-                    <span className="text-[#8f8f8f]">{what}</span>
+                    <span className="text-[#8f8f8f]">{t(what)}</span>
                   </span>
                 ))}
               </pre>
@@ -787,16 +794,16 @@ export function Landing() {
           <div className="grid gap-10 pt-16 pb-10 md:grid-cols-12 md:gap-x-6 md:pt-20">
             <div className="md:col-span-7">
               <SectionLabel n="07" dark>
-                Start reading
+                {t("Start reading")}
               </SectionLabel>
               <h2 id="closing-h" className={`mt-6 text-white ${H2}`}>
-                Read the next bar with the whole market in view
+                {t("Read the next bar with the whole market in view")}
               </h2>
             </div>
             <div className="flex flex-col items-start gap-3 md:col-span-5 md:items-end md:justify-end">
               <PrimaryAction dark />
               <TextAction href={GITHUB} dark>
-                Star rinng on GitHub
+                {t("Star rinng on GitHub")}
               </TextAction>
             </div>
           </div>
@@ -804,18 +811,18 @@ export function Landing() {
           {/* the index */}
           <div className="grid gap-10 border-t border-white/10 py-8 sm:grid-cols-2 md:grid-cols-12 md:gap-x-6">
             {FOOTER_COLUMNS.map((col) => (
-              <nav key={col.title} aria-label={col.title} className="md:col-span-3">
-                <p className="font-mono text-[10px] tracking-widest text-[#8a8a8a] uppercase">{col.title}</p>
+              <nav key={col.title} aria-label={t(col.title)} className="md:col-span-3">
+                <p className="font-mono text-[10px] tracking-widest text-[#8a8a8a] uppercase">{t(col.title)}</p>
                 <ul className="mt-4 space-y-1">
                   {col.links.map((l) => (
                     <li key={l.label}>
                       {l.to ? (
                         <Link to={l.to} className="inline-flex min-h-9 items-center text-[15px] text-[#e6e6e6] underline-offset-4 transition-colors duration-150 hover:text-white hover:underline">
-                          {l.label}
+                          {t(l.label)}
                         </Link>
                       ) : (
                         <a href={l.href} className="inline-flex min-h-9 items-center text-[15px] text-[#e6e6e6] underline-offset-4 transition-colors duration-150 hover:text-white hover:underline">
-                          {l.label}
+                          {t(l.label)}
                         </a>
                       )}
                     </li>
@@ -824,9 +831,9 @@ export function Landing() {
               </nav>
             ))}
             <div className="md:col-span-3">
-              <p className="font-mono text-[10px] tracking-widest text-[#8a8a8a] uppercase">Read this first</p>
+              <p className="font-mono text-[10px] tracking-widest text-[#8a8a8a] uppercase">{t("Read this first")}</p>
               <p className="mt-4 text-[14px] leading-[1.6] text-[#a8a8a8]">
-                rinng only analyses and backtests. It never places an order, and nothing it shows is investment advice.
+                {t("rinng only analyses and backtests. It never places an order, and nothing it shows is investment advice.")}
               </p>
             </div>
           </div>
@@ -839,11 +846,11 @@ export function Landing() {
 
           {/* the bar */}
           <div className="flex flex-col gap-2 border-t border-white/10 py-4 font-mono text-[10px] tracking-widest text-[#8a8a8a] uppercase sm:flex-row sm:items-center sm:justify-between">
-            <p>© 2026 rinng contributors · MIT licence</p>
+            <p>{t("© 2026 rinng contributors · MIT licence")}</p>
             <div className="flex flex-wrap items-center gap-x-6">
               <MotionToggle on={motion} onToggle={() => setMotion((m) => !m)} dark />
               <a href="#top" className="inline-flex min-h-11 items-center gap-2 text-[#bbb] transition-colors duration-150 hover:text-white">
-                Back to top ↑
+                {t("Back to top ↑")}
               </a>
             </div>
           </div>

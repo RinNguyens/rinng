@@ -3,6 +3,7 @@ import type { Address, Hex, PublicClient } from "viem"
 import { findPoisoning } from "./address"
 import type { Poisoning, Transfer } from "./address"
 import { labelOf } from "./spenders"
+import { mark, t } from "@/lib/i18n"
 
 // Wallet health scan, read-only: who can move this wallet's funds right now?
 // - EIP-7702 delegation (one signature that turned the EOA into someone else's contract)
@@ -68,22 +69,27 @@ export function classify(r: Raw, now: number): Finding | null {
     unlimited,
     note,
   })
-  const eoa = r.spenderDelegated
-    ? "an EOA running EIP-7702 code (someone's wallet, not a protocol)"
-    : "a plain wallet (EOA), not a contract"
+  const who = r.spenderDelegated
+    ? t("an EOA running EIP-7702 code (someone's wallet, not a protocol)")
+    : t("a plain wallet (EOA), not a contract")
   const proxy = r.upgradeable
-    ? " It is an upgradeable proxy: whoever controls the upgrade can change what it does with your allowance."
+    ? ` ${t("It is an upgradeable proxy: whoever controls the upgrade can change what it does with your allowance.")}`
     : ""
   switch (r.kind) {
     case "delegation":
       return r.label
         ? f(
             "medium",
-            `Delegated (EIP-7702) to ${r.label}. Fine if you turned on this smart account in its own wallet app; revoke it if you didn't.`
+            t(
+              "Delegated (EIP-7702) to {label}. Fine if you turned on this smart account in its own wallet app; revoke it if you didn't.",
+              { label: r.label }
+            )
           )
         : f(
             "high",
-            "This wallet's code is delegated (EIP-7702) to a contract rinng doesn't recognise. It can act for the wallet and move everything. Revoke it unless you set up this smart account yourself."
+            t(
+              "This wallet's code is delegated (EIP-7702) to a contract rinng doesn't recognise. It can act for the wallet and move everything. Revoke it unless you set up this smart account yourself."
+            )
           )
     case "erc20": {
       if (!r.amount) return null
@@ -91,46 +97,63 @@ export function classify(r: Raw, now: number): Finding | null {
       if (!r.spenderIsContract)
         return f(
           "high",
-          `Allowance to ${eoa}. Drainers use this. Revoke.`,
+          t("Allowance to {who}. Drainers use this. Revoke.", { who }),
           unlimited
         )
       if (same(r.spender, PERMIT2))
         return f(
           "low",
-          "Approval to the Permit2 router. What matters are the Permit2 allowances below.",
+          t(
+            "Approval to the Permit2 router. What matters are the Permit2 allowances below."
+          ),
           unlimited
         )
       if (!unlimited)
-        return f("low", `Limited allowance to a contract.${proxy}`)
+        return f("low", `${t("Limited allowance to a contract.")}${proxy}`)
       if (r.label && !r.upgradeable)
         return f(
           "low",
-          `Unlimited allowance to ${r.label}. Normal while you use it; revoke if you don't.`,
+          t(
+            "Unlimited allowance to {label}. Normal while you use it; revoke if you don't.",
+            { label: r.label }
+          ),
           true
         )
       return f(
         "medium",
-        `Unlimited allowance${r.label ? ` to ${r.label}` : " to an unrecognised contract"}: if it is hacked or upgraded, the whole balance can go.${proxy}`,
+        `${
+          r.label
+            ? t(
+                "Unlimited allowance to {label}: if it is hacked or upgraded, the whole balance can go.",
+                { label: r.label }
+              )
+            : t(
+                "Unlimited allowance to an unrecognised contract: if it is hacked or upgraded, the whole balance can go."
+              )
+        }${proxy}`,
         true
       )
     }
     case "nft":
       if (!r.approved) return null
-      if (!r.spenderIsContract)
-        return f(
-          "high",
-          `${eoa[0].toUpperCase()}${eoa.slice(1)} may move every NFT in this collection. Revoke.`,
-          true
-        )
+      if (!r.spenderIsContract) {
+        const text = t("{who} may move every NFT in this collection. Revoke.", {
+          who,
+        })
+        return f("high", `${text[0].toUpperCase()}${text.slice(1)}`, true)
+      }
       return r.label && !r.upgradeable
         ? f(
             "low",
-            `${r.label} may move every NFT in this collection. Normal for a marketplace you use.`,
+            t(
+              "{label} may move every NFT in this collection. Normal for a marketplace you use.",
+              { label: r.label }
+            ),
             true
           )
         : f(
             "medium",
-            `Operator may move every NFT in this collection. Keep only marketplaces you use.${proxy}`,
+            `${t("Operator may move every NFT in this collection. Keep only marketplaces you use.")}${proxy}`,
             true
           )
     case "permit2": {
@@ -139,16 +162,28 @@ export function classify(r: Raw, now: number): Finding | null {
       if (!r.spenderIsContract)
         return f(
           "high",
-          `Permit2 allowance to ${eoa}: typical of a phishing signature. Revoke.`,
+          t(
+            "Permit2 allowance to {who}: typical of a phishing signature. Revoke.",
+            { who }
+          ),
           unlimited
         )
       if (unlimited || (r.expiration ?? 0) - now > LONG_EXPIRY)
         return f(
           r.label && !r.upgradeable ? "low" : "medium",
-          `Large or long-lived Permit2 allowance${r.label ? ` to ${r.label}` : ""}. It was granted by a signature, not a transaction.${proxy}`,
+          `${
+            r.label
+              ? t(
+                  "Large or long-lived Permit2 allowance to {label}. It was granted by a signature, not a transaction.",
+                  { label: r.label }
+                )
+              : t(
+                  "Large or long-lived Permit2 allowance. It was granted by a signature, not a transaction."
+                )
+          }${proxy}`,
           unlimited
         )
-      return f("low", "Short, limited Permit2 allowance.")
+      return f("low", t("Short, limited Permit2 allowance."))
     }
   }
 }
@@ -304,7 +339,7 @@ export async function scanWallet(
   let complete = true
   const raws: Array<Raw> = []
 
-  onProgress?.("Account type and EIP-7702 delegation")
+  onProgress?.(mark("Account type and EIP-7702 delegation"))
   const delegate = await client
     .getDelegation({ address: owner })
     .catch((e: Error) => {
@@ -333,63 +368,63 @@ export async function scanWallet(
     if (r.covered < span) complete = false
     return r.items as Array<Log>
   }
-  const erc20Logs = await read("ERC-20 approvals", (f, t) =>
+  const erc20Logs = await read(mark("ERC-20 approvals"), (f, to) =>
     client.getLogs({
       event: APPROVAL,
       args: { owner },
       fromBlock: f,
-      toBlock: t,
+      toBlock: to,
       strict: true,
     })
   )
-  const nftLogs = await read("NFT approvals", (f, t) =>
+  const nftLogs = await read(mark("NFT approvals"), (f, to) =>
     client.getLogs({
       event: APPROVAL_FOR_ALL,
       args: { owner },
       fromBlock: f,
-      toBlock: t,
+      toBlock: to,
       strict: true,
     })
   )
   const p2Logs = [
-    ...(await read("Permit2 approvals", (f, t) =>
+    ...(await read(mark("Permit2 approvals"), (f, to) =>
       client.getLogs({
         address: PERMIT2,
         event: P2_APPROVAL,
         args: { owner },
         fromBlock: f,
-        toBlock: t,
+        toBlock: to,
         strict: true,
       })
     )),
-    ...(await read("Permit2 signatures", (f, t) =>
+    ...(await read(mark("Permit2 signatures"), (f, to) =>
       client.getLogs({
         address: PERMIT2,
         event: P2_PERMIT,
         args: { owner },
         fromBlock: f,
-        toBlock: t,
+        toBlock: to,
         strict: true,
       })
     )),
   ]
 
   const transferLogs = [
-    ...(await read("Transfers in", (f, t) =>
+    ...(await read(mark("Transfers in"), (f, to) =>
       client.getLogs({
         event: TRANSFER,
         args: { to: owner },
         fromBlock: f,
-        toBlock: t,
+        toBlock: to,
         strict: true,
       })
     )),
-    ...(await read("Transfers out", (f, t) =>
+    ...(await read(mark("Transfers out"), (f, to) =>
       client.getLogs({
         event: TRANSFER,
         args: { from: owner },
         fromBlock: f,
-        toBlock: t,
+        toBlock: to,
         strict: true,
       })
     )),
@@ -427,7 +462,7 @@ export async function scanWallet(
     (x) => x.token + x.spender
   )
 
-  onProgress?.("Re-reading live allowances")
+  onProgress?.(mark("Re-reading live allowances"))
   const mc = (contracts: Array<object>) =>
     contracts.length
       ? client.multicall({
@@ -486,7 +521,7 @@ export async function scanWallet(
 
   // Is each spender a contract? An EOA spender is the strongest drainer signal. An EOA with
   // 7702 code has code too, but a private key still controls it: it counts as an EOA.
-  onProgress?.("Profiling spenders")
+  onProgress?.(mark("Profiling spenders"))
   const spenders = [
     ...new Set(
       raws.filter((r) => r.kind !== "delegation").map((r) => r.spender)
@@ -544,33 +579,33 @@ export async function scanWallet(
     ),
   ]
   const meta = (await mc(
-    tokens.flatMap((t) => [
-      { address: t, abi: ERC20, functionName: "symbol" },
-      { address: t, abi: ERC20, functionName: "decimals" },
+    tokens.flatMap((tk) => [
+      { address: tk, abi: ERC20, functionName: "symbol" },
+      { address: tk, abi: ERC20, functionName: "decimals" },
     ])
   )) as Array<R>
   const label = new Map(
-    tokens.map((t, i) => [
-      t,
+    tokens.map((tk, i) => [
+      tk,
       { symbol: ok(meta[2 * i]), decimals: ok(meta[2 * i + 1]) },
     ])
   )
   // What each approval can reach today. ERC-20 and ERC-721 share balanceOf(address).
-  onProgress?.("Measuring what is at risk")
+  onProgress?.(mark("Measuring what is at risk"))
   const held = [
     ...new Set(
       raws.filter((r) => r.kind !== "delegation").map((r) => r.token!)
     ),
   ]
   const balances = (await mc(
-    held.map((t) => ({
-      address: t,
+    held.map((tk) => ({
+      address: tk,
       abi: ERC721_BALANCE,
       functionName: "balanceOf",
       args: [owner],
     }))
   )) as Array<R>
-  const balance = new Map(held.map((t, i) => [t, ok(balances[i])]))
+  const balance = new Map(held.map((tk, i) => [tk, ok(balances[i])]))
   raws.forEach((r) => {
     const m = r.token ? label.get(r.token) : undefined
     if (typeof m?.symbol === "string") r.symbol = m.symbol
@@ -618,7 +653,7 @@ async function accountType(
       type: "delegated",
       delegate: getAddress(`0x${code!.slice(8, 48)}`),
     }
-  const [t, o] = (await c
+  const [th, o] = (await c
     .multicall({
       contracts: [
         { address: addr, abi: SAFE, functionName: "getThreshold" },
@@ -628,7 +663,7 @@ async function accountType(
       multicallAddress: MULTICALL3,
     })
     .catch(() => [])) as Array<R>
-  const threshold = ok(t)
+  const threshold = ok(th)
   const owners = ok(o)
   if (typeof threshold === "bigint" && Array.isArray(owners))
     return {

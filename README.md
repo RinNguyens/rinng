@@ -91,7 +91,8 @@ config); set `RINNG_DATA` to put it elsewhere. So an installed `rinng` works fro
 
 Liquidations, open interest and long/short ratios cannot be fetched after the fact, so run the
 collector 24/7 if you want that history. Example launchd and systemd service files are in
-[deploy/](deploy/).
+[deploy/](deploy/). To host the web app for others, use `deploy/rinng-live.service` (it includes the
+collector) behind `deploy/Caddyfile`.
 
 ## Use from the terminal
 

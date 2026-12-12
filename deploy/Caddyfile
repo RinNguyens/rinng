@@ -1,0 +1,8 @@
+# Caddy in front of `rinng live` (deploy/rinng-live.service): automatic HTTPS, and it proxies the
+# /ws/live WebSocket as is. Replace the domain with one whose DNS A record points at the VPS, then:
+#   sudo cp deploy/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy
+# Without a domain, use `:80` as the site address (plain HTTP on the VPS IP).
+rinng.example.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8000
+}

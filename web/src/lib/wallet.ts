@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react"
 import { createPublicClient, custom, formatEther } from "viem"
 import type { Address } from "viem"
 import { pageLock } from "./guard"
+import { t } from "@/lib/i18n"
 
 // Read-only wallet over the injected EIP-1193 provider (MetaMask, Rabby, OKX Wallet...).
 // rinng never asks for a signature or sends a transaction: every call goes through the signature
@@ -79,7 +80,7 @@ export function useWallet(): Wallet {
 
   const connect = useCallback(() => {
     const p = provider()
-    if (!p) return setError("No wallet extension found")
+    if (!p) return setError(t("No wallet extension found"))
     setConnecting(true)
     setError(null)
     p.request({ method: "eth_requestAccounts" })
@@ -88,7 +89,7 @@ export function useWallet(): Wallet {
         setAddress(addr)
         await refresh(addr)
       })
-      .catch((e: { message?: string }) => setError(e.message ?? "Rejected"))
+      .catch((e: { message?: string }) => setError(e.message ?? t("Rejected")))
       .finally(() => setConnecting(false))
   }, [refresh])
 

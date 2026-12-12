@@ -2,6 +2,7 @@ import { getAddress, isAddress, zeroAddress } from "viem"
 import type { Address } from "viem"
 import { labelOf } from "./spenders"
 import type { Severity } from "./scan"
+import { t } from "@/lib/i18n"
 
 // Address poisoning: an attacker generates an address with the same first and last characters as
 // one you use, then plants it in your history (a zero-value transferFrom of a real token, dust, or a
@@ -51,18 +52,18 @@ export function findPoisoning(
 ): Poisoning {
   // How many real (non-zero) sends the owner made to each address.
   const sends = new Map<string, number>()
-  for (const t of transfers)
-    if (eq(t.from, owner) && t.value > 0n && !eq(t.to, owner))
-      sends.set(getAddress(t.to), (sends.get(getAddress(t.to)) ?? 0) + 1)
+  for (const tx of transfers)
+    if (eq(tx.from, owner) && tx.value > 0n && !eq(tx.to, owner))
+      sends.set(getAddress(tx.to), (sends.get(getAddress(tx.to)) ?? 0) + 1)
 
   const touched = new Map<string, { planted: number; zeroValue: number }>()
-  for (const t of transfers) {
-    const outgoing = eq(t.from, owner)
-    const other = getAddress(outgoing ? t.to : t.from)
+  for (const tx of transfers) {
+    const outgoing = eq(tx.from, owner)
+    const other = getAddress(outgoing ? tx.to : tx.from)
     if (eq(other, owner)) continue
     const s = touched.get(other) ?? { planted: 0, zeroValue: 0 }
     s.planted++
-    if (outgoing && t.value === 0n) s.zeroValue++
+    if (outgoing && tx.value === 0n) s.zeroValue++
     touched.set(other, s)
   }
 
@@ -125,8 +126,11 @@ export function checkAddress(
       severity: "high",
       notes: [
         s.length && /^0x[0-9a-fA-F]*$/.test(s)
-          ? `An address has 40 hex characters after 0x; this has ${s.length - 2}. Characters went missing when copying.`
-          : "Not an EVM address (0x followed by 40 hex characters).",
+          ? t(
+              "An address has 40 hex characters after 0x; this has {n}. Characters went missing when copying.",
+              { n: s.length - 2 }
+            )
+          : t("Not an EVM address (0x followed by 40 hex characters)."),
       ],
     }
   const notes: Array<string> = []
@@ -139,43 +143,58 @@ export function checkAddress(
   if (mixed && !isAddress(s, { strict: true })) {
     bump("high")
     notes.push(
-      "The checksum (the pattern of capital letters) is wrong: a character was changed. Do not send."
+      t(
+        "The checksum (the pattern of capital letters) is wrong: a character was changed. Do not send."
+      )
     )
   }
   const address = getAddress(s)
   if (BURN.has(address.toLowerCase())) {
     bump("high")
-    notes.push("This is a burn address. Anything sent here is gone for good.")
+    notes.push(
+      t("This is a burn address. Anything sent here is gone for good.")
+    )
   }
-  if (owner && eq(owner, address)) notes.push("This is your own address.")
+  if (owner && eq(owner, address)) notes.push(t("This is your own address."))
 
   const suspect = suspects.find((x) => eq(x.address, address))
   if (suspect) {
     bump("high")
     notes.push(
-      `Poisoned address: it was planted in your history to imitate ${suspect.imitates}. Do not send.`
+      t(
+        "Poisoned address: it was planted in your history to imitate {address}. Do not send.",
+        { address: suspect.imitates }
+      )
     )
   }
   const twin = counterparties.find((c) => lookalike(c, address))
   if (twin && !counterparties.some((c) => eq(c, address))) {
     bump("high")
     notes.push(
-      `Looks like ${twin}, an address you have sent to, but it is a different address. Classic address poisoning.`
+      t(
+        "Looks like {address}, an address you have sent to, but it is a different address. Classic address poisoning.",
+        { address: twin }
+      )
     )
   }
   if (counterparties.some((c) => eq(c, address)) && !suspect)
-    notes.push("You have sent tokens to this exact address before.")
+    notes.push(t("You have sent tokens to this exact address before."))
 
   const label = labelOf(address, chainId)
   if (label) {
     bump("medium")
     notes.push(
-      `This is ${label.name}, a contract. Sending tokens straight to it usually loses them.`
+      t(
+        "This is {name}, a contract. Sending tokens straight to it usually loses them.",
+        { name: label.name }
+      )
     )
   }
   if (notes.length === 0)
     notes.push(
-      "Nothing wrong offline. Compare every character with the source, not just the start and end."
+      t(
+        "Nothing wrong offline. Compare every character with the source, not just the start and end."
+      )
     )
   return { valid: true, address, severity, notes }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import {
   CandlestickSeries,
   HistogramSeries,
@@ -15,6 +15,7 @@ import type {
 import type { ChartData, ProjectionStats } from "@/lib/api"
 import { api } from "@/lib/api"
 import { RinngOverlay } from "@/lib/overlay"
+import { PositionOverlay } from "@/lib/position-overlay"
 import { cssColor } from "@/lib/chart-sync"
 import type { SyncGroup } from "@/lib/chart-sync"
 import type { PanelCfg } from "@/lib/workspaces"
@@ -22,6 +23,11 @@ import { live, useBarClose } from "@/lib/live"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ChartTools } from "@/components/chart-tools"
 import { StructureEvents } from "@/components/structure-events"
+import { PlanHud, TradePlanPanel } from "@/components/trade-plan"
+import { defaultShow, setupsToDraw } from "@/lib/plan"
+import type { PlanShow } from "@/lib/plan"
+import { t } from "@/lib/i18n"
+import { localizeChart } from "@/lib/chart-text"
 
 type Props = {
   cfg: PanelCfg
@@ -44,6 +50,19 @@ export function ChartView({
 }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const [data, setData] = useState<ChartData | null>(null)
+  // What `data` answers. Until the new request lands after a lens / timeframe / coin change,
+  // the old data is stale: not drawn, so its visible range is not carried to the new chart.
+  const reqKey = [
+    cfg.lens,
+    cfg.tf,
+    cfg.days,
+    cfg.period,
+    cfg.zigzag ?? "auto",
+    symbol,
+    exchange,
+  ].join("|")
+  const [dataKey, setDataKey] = useState("")
+  const stale = dataKey !== reqKey
   const [error, setError] = useState<string | null>(null)
   const status = useRef(onStatus)
   status.current = onStatus
@@ -56,7 +75,15 @@ export function ChartView({
   const [drawn, setDrawn] = useState<{
     chart: IChartApi
     candles: ISeriesApi<"Candlestick">
+    position: PositionOverlay | null
   } | null>(null)
+  // Which side of the Wyckoff / Elliott plan is drawn; null = follow the plan's bias.
+  const [planPick, setPlanPick] = useState<PlanShow | null>(null)
+  const planShow: PlanShow = planPick ?? defaultShow(data?.plan)
+  const planSetups = useMemo(
+    () => setupsToDraw(data?.plan, planShow, planPick != null),
+    [data, planShow, planPick]
+  )
   // SMC structure and Liquidity open zoomed out with the major-swing Fibonacci (0.618) drawn.
   const wide = cfg.lens === "structure" || cfg.lens === "liquidity"
   useBarClose(symbol, exchange, cfg.tf, () => setReload((n) => n + 1))
@@ -77,7 +104,8 @@ export function ChartView({
       })
       .then((d) => {
         if (!alive) return
-        setData(d)
+        setData(localizeChart(d))
+        setDataKey(reqKey)
         dataCb.current?.(d)
         status.current?.({ loading: false, source: d.source })
       })
@@ -98,16 +126,23 @@ export function ChartView({
     symbol,
     exchange,
     reload,
+    reqKey,
   ])
 
   // A new lens/timeframe/instrument starts from the default view.
   useEffect(() => {
     view.current = null
+    setPlanPick(null)
   }, [cfg.lens, cfg.tf, cfg.days, cfg.period, cfg.zigzag, symbol, exchange])
+
+  // Plan side toggled: redraw the position boxes only, not the whole chart.
+  useEffect(() => {
+    drawn?.position?.set(planSetups)
+  }, [drawn, planSetups])
 
   useEffect(() => {
     const el = host.current
-    if (!el || !data) return
+    if (!el || !data || stale) return
     const text = cssColor("--muted-foreground", "#a8a29e")
     const line = cssColor("--border", "#292524")
     const chart = createChart(el, {
@@ -145,6 +180,11 @@ export function ChartView({
     const overlay = new RinngOverlay(times)
     candles.attachPrimitive(overlay)
     overlay.set(data)
+    let position: PositionOverlay | null = null
+    if (data.plan) {
+      position = new PositionOverlay(times.length - 1)
+      candles.attachPrimitive(position)
+    }
     if (data.markers?.length) {
       createSeriesMarkers(
         candles,
@@ -162,7 +202,8 @@ export function ChartView({
           lineStyle: ln.name === "median" ? 2 : 0,
           priceLineVisible: false,
           lastValueVisible: ln.pane !== 0,
-          title: ln.name === "median" ? "" : ln.name,
+          // The zigzag is in the legend; its axis tag would sit on the plan's levels.
+          title: ln.name === "median" || ln.name === "zigzag" ? "" : ln.name,
         },
         ln.pane
       )
@@ -199,7 +240,8 @@ export function ChartView({
     }
     const panes = chart.panes()
     if (panes.length > 1) {
-      panes[0].setStretchFactor(3)
+      // L/S: four positioning panes under the candles; keep the candles the main view.
+      panes[0].setStretchFactor(cfg.lens === "ls" ? 5 : 3)
       for (const p of panes.slice(1)) p.setStretchFactor(1)
     }
     if (view.current) {
@@ -215,6 +257,13 @@ export function ChartView({
       chart
         .timeScale()
         .setVisibleLogicalRange({ from: n - 3 * h, to: n + h + 4 })
+    } else if (data.plan) {
+      // Recent candles, zoomed in enough to read the plan, with room on the right for the
+      // position boxes. Scroll or zoom out for the whole window.
+      const n = data.candles.length
+      chart
+        .timeScale()
+        .setVisibleLogicalRange({ from: Math.max(-2, n - 160), to: n + 75 })
     } else if (wide) {
       // whole window plus room on the right for the Fibonacci labels
       const n = data.candles.length
@@ -224,10 +273,48 @@ export function ChartView({
     } else {
       chart.timeScale().fitContent()
     }
-    setDrawn({ chart, candles })
+    setDrawn({ chart, candles, position })
     // Running candle from /ws/live, drawn translucent until it closes and the lens reloads.
     const lastClosed = times[times.length - 1] ?? 0
+    const translucent = (b: { open: number; close: number }) =>
+      b.close >= b.open ? "rgba(38,166,154,0.55)" : "rgba(239,83,80,0.55)"
+    // Timeframes the live feed does not build (1M): the running candle comes with the chart
+    // data and follows the live price ticks.
+    let running =
+      data.forming && data.forming.time > lastClosed
+        ? { ...data.forming }
+        : null
+    const drawRunning = () => {
+      if (!running) return
+      const color = translucent(running)
+      try {
+        candles.update({
+          ...running,
+          time: running.time as Time,
+          color,
+          wickColor: color,
+        })
+      } catch {
+        /* older than the series' last point */
+      }
+    }
+    drawRunning()
     const offLive = live.on((e) => {
+      if (
+        running &&
+        e.type === "tick" &&
+        e.symbol === symbol &&
+        e.exchange === exchange
+      ) {
+        running = {
+          ...running,
+          close: e.price,
+          high: Math.max(running.high, e.price),
+          low: Math.min(running.low, e.price),
+        }
+        drawRunning()
+        return
+      }
       if (
         e.type !== "bar" ||
         e.tf !== cfg.tf ||
@@ -265,7 +352,7 @@ export function ChartView({
       setDrawn(null)
       chart.remove()
     }
-  }, [data, sync, cfg.id, cfg.tf, symbol, exchange, wide])
+  }, [data, stale, sync, cfg.id, cfg.tf, cfg.lens, symbol, exchange, wide])
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -294,9 +381,19 @@ export function ChartView({
             candles={data.candles}
             storageKey={`rinng.drawings.${exchange}.${symbol}.${cfg.tf}`}
             autoFib={wide}
+            fibSwing={data.fib}
           />
         ) : null}
-        {!data && !error ? (
+        {data?.plan && !hideStrip && !stale ? (
+          <PlanHud
+            plan={data.plan}
+            symbol={symbol}
+            exchange={exchange}
+            show={planShow}
+            onShow={setPlanPick}
+          />
+        ) : null}
+        {(!data || stale) && !error ? (
           <Skeleton className="absolute inset-3 rounded-xl" />
         ) : null}
         {error ? (
@@ -307,6 +404,15 @@ export function ChartView({
       </div>
       {cfg.lens === "structure" && data ? (
         <StructureEvents data={data} />
+      ) : null}
+      {data?.plan && !hideStrip && !stale ? (
+        <TradePlanPanel
+          plan={data.plan}
+          symbol={symbol}
+          exchange={exchange}
+          show={planShow}
+          onShow={setPlanPick}
+        />
       ) : null}
     </div>
   )
@@ -322,23 +428,35 @@ function ProjectionStrip({ data }: { data: ChartData }) {
   return (
     <div className="mx-3 mt-1.5 grid gap-x-4 gap-y-0.5 rounded-lg bg-muted/50 px-2.5 py-1.5 font-heading text-[11px] text-muted-foreground sm:grid-cols-[auto_1fr]">
       <span className="text-foreground">
-        Backtest · {s.origins} past projections
+        {t("Backtest · {n} past projections", { n: s.origins })}
       </span>
       <span>
-        80% band held {pct(s.coverage["80"])} · 50% band {pct(s.coverage["50"])}{" "}
-        · median direction right{" "}
-        {s.direction_hit == null ? "—" : pct(s.direction_hit)} · skill vs.
-        no-context baseline {skill >= 0 ? "+" : "−"}
-        {Math.abs(skill).toFixed(1)}%
+        {t(
+          "80% band held {held} · 50% band {half} · median direction right {hit} · skill vs. no-context baseline {skill}%",
+          {
+            held: pct(s.coverage["80"]),
+            half: pct(s.coverage["50"]),
+            hit: s.direction_hit == null ? "—" : pct(s.direction_hit),
+            skill: `${skill >= 0 ? "+" : "−"}${Math.abs(skill).toFixed(1)}`,
+          }
+        )}
       </span>
       {f ? (
         <>
-          <span className="text-foreground">Next {f.horizon} candles</span>
+          <span className="text-foreground">
+            {t("Next {n} candles", { n: f.horizon })}
+          </span>
           <span>
-            80% range {Math.round(f.end.q10).toLocaleString("en-US")} –{" "}
-            {Math.round(f.end.q90).toLocaleString("en-US")} · median{" "}
-            {Math.round(f.end.q50).toLocaleString("en-US")} · from {f.analogs}{" "}
-            closest of {f.pool} past setups
+            {t(
+              "80% range {lo} – {hi} · median {mid} · from {analogs} closest of {pool} past setups",
+              {
+                lo: Math.round(f.end.q10).toLocaleString("en-US"),
+                hi: Math.round(f.end.q90).toLocaleString("en-US"),
+                mid: Math.round(f.end.q50).toLocaleString("en-US"),
+                analogs: f.analogs,
+                pool: f.pool,
+              }
+            )}
           </span>
         </>
       ) : null}

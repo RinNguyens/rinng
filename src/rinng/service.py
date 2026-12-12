@@ -35,17 +35,24 @@ from rinng.store.reader import read_curated
 from rinng.store.resample import resample_ohlcv
 from rinng.store.schemas import FUNDING, LONG_SHORT, OHLCV, OPEN_INTEREST, rows_to_frame
 from rinng.store.writer import PART_FILE
+from rinng.timeframes import bucket_start_ms
 from rinng.web import desk, summary
-from rinng.web.lenses import LENSES, candles_json, to_native
+from rinng.web.lenses import LENSES, candles_json, clip_to, major_leg, to_native, ts
 
 if TYPE_CHECKING:
     from rinng.live.hub import LiveHub
 
 EXCHANGES = ("binance", "okx")
-TIMEFRAMES = ["5m", "15m", "1h", "4h", "1d", "1w"]
+TIMEFRAMES = ["5m", "15m", "1h", "4h", "1d", "1w", "1M"]
 DESK_DAYS = 70  # 5m history behind the desk projection (~20k candles)
 MAX_BARS = 3000
+# Path-dependent lenses (trend state, unbroken levels, zones still active) are computed on this
+# many extra earlier candles, then cut to the window, so a date reads the same whatever `days` is.
+WARMUP_BARS = 500
+WARMUP_LENSES = ("structure", "liquidity")
 MIN_DAYS, MAX_DAYS = 2, 3000
+# Window of the trading plan per timeframe: recent enough to be about the current swing.
+PLAN_DAYS = {"1m": 2, "5m": 7, "15m": 14, "1h": 60, "4h": 180, "1d": 365, "1w": 1500, "1M": 3000}
 CACHE_SIZE = 256
 MARKET_TTL = 30.0
 NOT_STORED = {"collected": False, "oi_value": None, "oi_chg_24h": None, "ls_ratio": None}
@@ -180,6 +187,15 @@ class Rinng:
 
     # ------------------------------------------------------------------ data
 
+    def stored(
+        self, exchange: str, symbol: str, tf: str, start: datetime | None = None
+    ) -> pl.DataFrame:
+        """Curated `tf` candles. Monthly candles are never stored, and never read from disk:
+        on a case-insensitive filesystem (macOS) the folder timeframe=1M is timeframe=1m."""
+        if tf.endswith("M"):
+            return pl.DataFrame(schema=OHLCV.schema)
+        return load_ohlcv(self.paths, exchange, symbol, tf, start)
+
     def from_1m(self, exchange: str, symbol: str, tf: str, start: datetime) -> pl.DataFrame:
         """Closed `tf` bars aggregated from 1m bars in curated (empty if nothing stored)."""
         m1 = load_ohlcv(self.paths, exchange, symbol, "1m", start)
@@ -187,22 +203,24 @@ class Rinng:
             return m1
         return resample_ohlcv(m1, tf).filter(pl.col("is_closed")).sort("open_time")
 
-    def candles(self, exchange: str, symbol: str, tf: str, days: int) -> tuple[pl.DataFrame, str]:
-        """Closed candles over the last `days` (at most MAX_BARS) and their source:
+    def candles(
+        self, exchange: str, symbol: str, tf: str, days: int, bars: int = MAX_BARS
+    ) -> tuple[pl.DataFrame, str]:
+        """Closed candles over the last `days` (at most `bars`) and their source:
         "curated" when stored data covers ≥90% of the window, else "live" (REST)."""
         start = datetime.now(UTC) - timedelta(days=days)
-        o = load_ohlcv(self.paths, exchange, symbol, tf, start)
+        o = self.stored(exchange, symbol, tf, start)
         need = days * 86_400_000 / timeframe_ms(tf)
-        if o.height >= 0.9 * min(need, MAX_BARS) and o.height > 2:
-            return o.tail(MAX_BARS), "curated"
+        if o.height >= 0.9 * min(need, bars) and o.height > 2:
+            return o.tail(bars), "curated"
         if tf == "5m":
             # 5m not fully stored yet (timeframe added recently): aggregate from stored 1m bars.
             o = self.from_1m(exchange, symbol, tf, start)
-            if o.height >= 0.9 * min(need, MAX_BARS):
-                return o.tail(MAX_BARS), "curated"
+            if o.height >= 0.9 * min(need, bars):
+                return o.tail(bars), "curated"
         if self.offline:
             if o.height > 2:  # partial history is still an answer; the caller checks the length
-                return o.tail(MAX_BARS), "curated"
+                return o.tail(bars), "curated"
             raise Offline(f"no stored {tf} candles for {symbol} on {exchange} (offline)")
         from rinng.exchanges.binance import Binance
         from rinng.exchanges.okx import Okx
@@ -214,7 +232,39 @@ class Rinng:
             for r in p
         ]
         f = rows_to_frame(OHLCV, rows, exchange=exchange, symbol=symbol, timeframe=tf)
-        return f.filter(pl.col("is_closed")).sort("open_time").tail(MAX_BARS), "live"
+        return f.filter(pl.col("is_closed")).sort("open_time").tail(bars), "live"
+
+    def with_warmup(
+        self, exchange: str, symbol: str, tf: str, days: int
+    ) -> tuple[pl.DataFrame, pl.DataFrame, str]:
+        """(window, history, source): the closed candles of the last `days` (at most MAX_BARS)
+        and the same candles preceded by up to WARMUP_BARS earlier ones, from one fetch."""
+        extra = math.ceil(WARMUP_BARS * timeframe_ms(tf) / 86_400_000)
+        hist, source = self.candles(exchange, symbol, tf, days + extra, MAX_BARS + WARMUP_BARS)
+        start = datetime.now(UTC) - timedelta(days=days)
+        window = hist.filter(pl.col("open_time") >= start).tail(MAX_BARS)
+        return window, hist, source
+
+    def forming(self, exchange: str, symbol: str, tf: str) -> dict | None:
+        """The running (unclosed) `tf` candle via REST, for timeframes outside the configured
+        ones (e.g. 1M): the live hub only builds running candles for configured timeframes."""
+        if self.offline or tf in self.settings.timeframes:
+            return None
+        from rinng.exchanges.binance import Binance
+        from rinng.exchanges.okx import Okx
+
+        now = datetime.now(UTC)
+        start = datetime.fromtimestamp(bucket_start_ms(int(now.timestamp() * 1000), tf) / 1000, UTC)
+        api = Binance() if exchange == "binance" else Okx()
+        try:
+            rows = [r for p in api.klines(self.venue(symbol, exchange), tf, start, now) for r in p]
+        except NETWORK_ERRORS:
+            return None
+        running = [r for r in rows if not r["is_closed"]]
+        if not running:
+            return None
+        f = rows_to_frame(OHLCV, running[-1:], exchange=exchange, symbol=symbol, timeframe=tf)
+        return candles_json(f)[0]
 
     def derivs(self, exchange: str, symbol: str, start: datetime) -> dict[str, pl.DataFrame]:
         """Funding, open interest and global long/short since `start`."""
@@ -383,7 +433,10 @@ class Rinng:
         sym = inst.id
 
         def build():
-            o, source = self.candles(exchange, sym, tf, days)
+            if lens in WARMUP_LENSES:
+                o, hist, source = self.with_warmup(exchange, sym, tf, days)
+            else:
+                (o, source), hist = self.candles(exchange, sym, tf, days), None
             if o.height < 30:
                 raise NotFound("not enough candles")
             ctx: dict = {"period": period, "asset": inst.base, "tf": tf, "zigzag": zigzag}
@@ -394,7 +447,7 @@ class Rinng:
                 ctx["base"] = self.candles(exchange, sym, base_tf, days)[0]
             if lens == "forecast":
                 # Long history for the past-trajectory set; ends exactly at the last displayed bar.
-                hist = load_ohlcv(self.paths, exchange, sym, tf)
+                hist = self.stored(exchange, sym, tf)
                 hist = hist.filter(pl.col("open_time") <= o["open_time"][-1]).tail(20_000)
                 if hist.height < 2_000:
                     # Coin with no stored data: fetch up to MAX_BARS bars via REST instead.
@@ -402,13 +455,31 @@ class Rinng:
                     more = self.candles(exchange, sym, tf, int(need) + 1)[0]
                     hist = more if more.height > hist.height else hist
                 ctx["history"] = hist if hist.height >= o.height else o
-            if lens == "derivatives":
+            if lens in ("derivatives", "ls"):
                 ctx.update(self.derivs(exchange, sym, o["open_time"][0]))
-            payload = LENSES[lens][1](o, ctx)
-            return to_native({"candles": candles_json(o), "source": source, **payload})
+            if hist is None:
+                payload = LENSES[lens][1](o, ctx)
+            else:
+                payload = clip_to(LENSES[lens][1](hist, ctx), ts(o["open_time"][0]))
+                payload["fib"] = major_leg(hist, tf, ts(o["open_time"][0]))
+            out = {"candles": candles_json(o), "source": source, **payload}
+            running = self.forming(exchange, sym, tf)
+            if running is not None and running["time"] > out["candles"][-1]["time"]:
+                out["forming"] = running
+            return to_native(out)
 
         key = (lens, sym, exchange, tf, days, period, zigzag, self.stamp(exchange, sym, tf))
         return self.cached(key, build)
+
+    def plan(
+        self, symbol: str = "BTC-USDT-PERP", exchange: str = "binance", tf: str = "5m"
+    ) -> dict:
+        """The Wyckoff / Elliott LONG / SHORT plan alone (rinng.web.wyckoff_plan), on a recent
+        window sized to the timeframe (PLAN_DAYS). Shares the chart cache."""
+        days = PLAN_DAYS.get(tf, 30)
+        out = self.chart("wyckoff", symbol, exchange, tf, days)
+        sym = self.instrument(symbol).id
+        return {"symbol": sym, "exchange": exchange, "tf": tf, "days": days, **out["plan"]}
 
     def recent_candles(
         self, symbol: str, exchange: str = "binance", tf: str = "1h", limit: int = 200

@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { Score } from "@/lib/score"
 import { money } from "@/lib/wallet-scan"
+import { t } from "@/lib/i18n"
 
 export const GRADE_TEXT: Record<Score["grade"], string> = {
   A: "text-pass",
@@ -21,9 +22,9 @@ function useCountUp(to: number, reduced: boolean) {
     if (reduced) return
     const t0 = performance.now()
     let raf = requestAnimationFrame(function tick(now) {
-      const t = Math.min(1, (now - t0) / COUNT_MS)
-      setV(Math.round(to * (1 - (1 - t) ** 4)))
-      if (t < 1) raf = requestAnimationFrame(tick)
+      const k = Math.min(1, (now - t0) / COUNT_MS)
+      setV(Math.round(to * (1 - (1 - k) ** 4)))
+      if (k < 1) raf = requestAnimationFrame(tick)
     })
     return () => cancelAnimationFrame(raf)
   }, [to, reduced])
@@ -33,26 +34,27 @@ function useCountUp(to: number, reduced: boolean) {
 export function ScoreCard({ score, reduced, title, pricesFailed }: { score: Score; reduced: boolean; title?: string; pricesFailed?: boolean }) {
   const shown = useCountUp(score.score, reduced)
   return (
-    <section aria-label={title ?? "Score"} className="rounded-2xl border border-border bg-card p-4">
+    <section aria-label={title ?? t("Score")} className="rounded-2xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <span className={`font-heading text-5xl ${GRADE_TEXT[score.grade]}`} aria-label={`Grade ${score.grade}`}>
+        <span className={`font-heading text-5xl ${GRADE_TEXT[score.grade]}`} aria-label={t("Grade {grade}", { grade: score.grade })}>
           {score.grade}
         </span>
         <span className="font-heading text-lg tabular-nums">{shown}/100</span>
-        <span className="text-sm text-muted-foreground">{pricesFailed ? "—" : money(score.usdAtRisk)} can be taken today</span>
+        <span className="text-sm text-muted-foreground">{t("{usd} can be taken today", { usd: pricesFailed ? "—" : money(score.usdAtRisk) })}</span>
         {score.provisional && (
           <Tooltip>
-            <TooltipTrigger render={<Badge variant="outline" tabIndex={0} />}>provisional ⓘ</TooltipTrigger>
+            <TooltipTrigger render={<Badge variant="outline" tabIndex={0} />}>{t("provisional ⓘ")}</TooltipTrigger>
             <TooltipContent className="max-w-64">
-              Part of the scan did not finish or approvals older than the lookback window were not read. The real
-              score can only be lower.
+              {t(
+                "Part of the scan did not finish or approvals older than the lookback window were not read. The real score can only be lower."
+              )}
             </TooltipContent>
           </Tooltip>
         )}
       </div>
       {pricesFailed && (
         <p role="alert" className="mt-2 text-sm text-sev-medium">
-          Token prices could not be loaded, so dollar amounts are not shown.
+          {t("Token prices could not be loaded, so dollar amounts are not shown.")}
         </p>
       )}
       {score.items.length > 0 && (

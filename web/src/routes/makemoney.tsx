@@ -34,6 +34,8 @@ import {
   TrainingPanel,
 } from "@/components/makemoney/live-panels"
 import type { JournalEntry } from "@/components/makemoney/live-panels"
+import { LangToggle } from "@/components/lang-toggle"
+import { mark, t } from "@/lib/i18n"
 
 // MakeMoney: a simulated futures account that Claude Haiku trades long/short.
 // Backend: src/rinng/makemoney.py (no exchange account is touched; everything is paper).
@@ -161,14 +163,14 @@ function LeftPanel({
     >
       <TabsList className="w-full">
         <TabsTrigger value="orders">
-          Lệnh
+          {t("Orders")}
           {unseen > 0 && (
             <span className="ml-1.5 rounded-full bg-red-500 px-1.5 text-[10px] leading-4 text-white">
               {unseen}
             </span>
           )}
         </TabsTrigger>
-        <TabsTrigger value="settings">Thiết lập</TabsTrigger>
+        <TabsTrigger value="settings">{t("Setup")}</TabsTrigger>
       </TabsList>
       <TabsContent value="orders">
         <Card>
@@ -222,7 +224,7 @@ function MakeMoneyPage() {
   const act = async (action: string) => {
     if (
       action === "reset" &&
-      !confirm("Reset the paper account to the starting balance?")
+      !confirm(t("Reset the paper account to the starting balance?"))
     )
       return
     setPending(action)
@@ -247,9 +249,10 @@ function MakeMoneyPage() {
         </Link>
         <h1 className="text-lg font-semibold">MakeMoney</h1>
         <span className="rounded bg-amber-500/15 px-2 py-0.5 text-xs text-amber-600 dark:text-amber-400">
-          PAPER · Binance USDT-M simulation
+          {t("PAPER · Binance USDT-M simulation")}
         </span>
         <div className="ml-auto flex items-center gap-2">
+          <LangToggle />
           <StatusDot snap={snap} />
           {snap?.running ? (
             <Button
@@ -258,11 +261,11 @@ function MakeMoneyPage() {
               onClick={() => act("stop")}
               disabled={!!pending}
             >
-              Stop
+              {t("Stop")}
             </Button>
           ) : (
             <Button size="sm" onClick={() => act("start")} disabled={!!pending}>
-              Start bot
+              {t("Start bot")}
             </Button>
           )}
           <Button
@@ -271,7 +274,7 @@ function MakeMoneyPage() {
             onClick={() => act("tick")}
             disabled={!!pending}
           >
-            {pending === "tick" ? "Thinking…" : "Run one step"}
+            {pending === "tick" ? t("Thinking…") : t("Run one step")}
           </Button>
           <Button
             variant="destructive"
@@ -279,7 +282,7 @@ function MakeMoneyPage() {
             onClick={() => act("reset")}
             disabled={!!pending}
           >
-            Reset
+            {t("Reset")}
           </Button>
         </div>
       </header>
@@ -356,10 +359,10 @@ function StatusDot({ snap }: { snap: Snap | null }) {
   const label = !snap
     ? "…"
     : snap.busy
-      ? "thinking"
+      ? t("thinking")
       : snap.running
-        ? "running"
-        : "stopped"
+        ? t("running")
+        : t("stopped")
   return (
     <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
       <span
@@ -374,15 +377,20 @@ function StatusDot({ snap }: { snap: Snap | null }) {
       />
       {label}
       {snap?.last_tick ? ` · Haiku ${ago(snap.last_tick)}` : ""}
-      {snap?.last_guard ? ` · SL/TP check ${ago(snap.last_guard)}` : ""}
+      {snap?.last_guard
+        ? ` · ${t("SL/TP check {ago}", { ago: ago(snap.last_guard) })}`
+        : ""}
     </span>
   )
 }
 
 const MODELS = [
-  { value: "claude-haiku-5-5", label: "Claude Haiku 5.5 — fast, cheapest" },
-  { value: "claude-sonnet-5-5", label: "Claude Sonnet 5.5 — balanced" },
-  { value: "claude-opus-5-5", label: "Claude Opus 5.5 — strongest" },
+  {
+    value: "claude-haiku-5-5",
+    label: mark("Claude Haiku 5.5 — fast, cheapest"),
+  },
+  { value: "claude-sonnet-5-5", label: mark("Claude Sonnet 5.5 — balanced") },
+  { value: "claude-opus-5-5", label: mark("Claude Opus 5.5 — strongest") },
   { value: "claude-fable-5-2", label: "Claude Fable 5.2" },
 ]
 const SOURCES = [
@@ -401,6 +409,7 @@ function Settings({
   onError: (e: string | null) => void
 }) {
   const cfg = snap?.config
+  const models = MODELS.map((m) => ({ ...m, label: t(m.label) }))
   const [form, setForm] = useState<Partial<Record<string, string>>>({})
   const [key, setKey] = useState("")
   const [saving, setSaving] = useState(false)
@@ -493,41 +502,43 @@ function Settings({
   return (
     <Card className="h-fit">
       <CardHeader>
-        <CardTitle>Thiết lập</CardTitle>
+        <CardTitle>{t("Setup")}</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-3">
         <div className="grid gap-1">
-          <Label htmlFor="mm-key">Claude API key</Label>
+          <Label htmlFor="mm-key">{t("Claude API key")}</Label>
           <Input
             id="mm-key"
             type="password"
             autoComplete="off"
             placeholder={
               cfg?.api_key_set
-                ? `saved ${cfg.api_key_hint} — leave blank to keep`
+                ? t("saved {hint} — leave blank to keep", {
+                    hint: cfg.api_key_hint,
+                  })
                 : "sk-ant-…"
             }
             value={key}
             onChange={(e) => setKey(e.target.value)}
           />
           <p className="text-xs text-muted-foreground">
-            Stored only on this machine in data/makemoney/config.json.
+            {t("Stored only on this machine in data/makemoney/config.json.")}
           </p>
         </div>
         <div className="grid gap-1">
-          <Label>Model</Label>
+          <Label>{t("Model")}</Label>
           <Select
-            items={MODELS}
+            items={models}
             value={form.model ?? null}
             onValueChange={(v) =>
               v && setForm((f) => ({ ...f, model: String(v) }))
             }
           >
-            <SelectTrigger aria-label="Model" className="w-full">
+            <SelectTrigger aria-label={t("Model")} className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {MODELS.map((m) => (
+              {models.map((m) => (
                 <SelectItem key={m.value} value={m.value}>
                   {m.label}
                 </SelectItem>
@@ -535,17 +546,17 @@ function Settings({
             </SelectContent>
           </Select>
           <p className="text-xs text-muted-foreground">
-            Each step is one call to this model.
+            {t("Each step is one call to this model.")}
           </p>
         </div>
         <div className="grid gap-1">
-          <Label>Symbols</Label>
+          <Label>{t("Symbols")}</Label>
           <Select multiple value={picked} onValueChange={(v) => setPicked(v)}>
-            <SelectTrigger aria-label="Symbols" className="w-full">
+            <SelectTrigger aria-label={t("Symbols")} className="w-full">
               <span className="truncate">
                 {picked.length
-                  ? `${picked.length} selected — add or remove`
-                  : "Choose coins…"}
+                  ? t("{n} selected — add or remove", { n: picked.length })
+                  : t("Choose coins…")}
               </span>
             </SelectTrigger>
             <SelectContent className="max-h-80" alignItemWithTrigger={false}>
@@ -564,18 +575,18 @@ function Settings({
                 type="button"
                 onClick={() => setPicked(picked.filter((x) => x !== id))}
                 className="rounded-full border px-2 py-0.5 text-xs hover:border-destructive hover:text-destructive"
-                aria-label={`Remove ${id}`}
+                aria-label={t("Remove {id}", { id })}
               >
                 {id.split("-")[0]} ×
               </button>
             ))}
           </div>
           <p className="text-xs text-muted-foreground">
-            Binance USDT perpetuals, highest 24h volume first.
+            {t("Binance USDT perpetuals, highest 24h volume first.")}
           </p>
         </div>
         <div className="grid gap-1">
-          <Label>Price source</Label>
+          <Label>{t("Price source")}</Label>
           <Select
             items={SOURCES}
             value={form.exchange ?? null}
@@ -583,7 +594,7 @@ function Settings({
               v && setForm((f) => ({ ...f, exchange: String(v) }))
             }
           >
-            <SelectTrigger aria-label="Price source" className="w-full">
+            <SelectTrigger aria-label={t("Price source")} className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -595,46 +606,54 @@ function Settings({
             </SelectContent>
           </Select>
           <p className="text-xs text-muted-foreground">
-            Chart data Haiku reads. Fills always use the Binance order book.
+            {t(
+              "Chart data Haiku reads. Fills always use the Binance order book."
+            )}
           </p>
         </div>
         <div className="grid grid-cols-2 gap-3">
           {field(
             "starting_balance",
-            "Starting $",
-            "Applies on Reset",
+            t("Starting $"),
+            t("Applies on Reset"),
             "number"
           )}
-          {field("max_leverage", "Max leverage", undefined, "number")}
-          {field("risk_per_trade_pct", "Risk / trade %", undefined, "number")}
-          {field("max_positions", "Max positions", undefined, "number")}
+          {field("max_leverage", t("Max leverage"), undefined, "number")}
+          {field(
+            "risk_per_trade_pct",
+            t("Risk / trade %"),
+            undefined,
+            "number"
+          )}
+          {field("max_positions", t("Max positions"), undefined, "number")}
         </div>
         {field(
           "interval_sec",
-          "Step every (sec)",
-          "Each step = one Haiku call; min 60",
+          t("Step every (sec)"),
+          t("Each step = one Haiku call; min 60"),
           "number"
         )}
         <div className="grid grid-cols-2 gap-3">
           {field(
             "taker_fee_pct",
-            "Taker fee %",
-            "Binance regular: 0.05",
+            t("Taker fee %"),
+            t("Binance regular: 0.05"),
             "number"
           )}
           {field(
             "slippage_bps",
-            "Slippage (bps)",
-            "Past best bid/ask",
+            t("Slippage (bps)"),
+            t("Past best bid/ask"),
             "number"
           )}
         </div>
         <div className="flex items-start justify-between gap-3 rounded-lg border p-3">
           <div className="grid gap-0.5">
-            <Label htmlFor="mm-auto">Auto-trade 5m signals</Label>
+            <Label htmlFor="mm-auto">{t("Auto-trade 5m signals")}</Label>
             <p className="text-xs text-muted-foreground">
-              Open a simulated order the moment a long/short signal closes.
-              Haiku still manages every position while the bot runs.
+              {t(
+                "Open a simulated order the moment a long/short signal closes. Haiku still manages every position while the bot runs."
+              )}
             </p>
           </div>
           <Switch
@@ -646,7 +665,7 @@ function Settings({
           />
         </div>
         <div className="grid gap-1">
-          <Label htmlFor="mm-notes">Extra instructions</Label>
+          <Label htmlFor="mm-notes">{t("Extra instructions")}</Label>
           <Textarea
             id="mm-notes"
             rows={3}
@@ -655,7 +674,7 @@ function Settings({
           />
         </div>
         <Button onClick={save} disabled={saving || !snap}>
-          {saving ? "Saving…" : "Save settings"}
+          {saving ? t("Saving…") : t("Save settings")}
         </Button>
       </CardContent>
     </Card>
@@ -676,7 +695,7 @@ function EquityCurve({
     return (
       <Card>
         <CardContent className="py-8 text-center text-sm text-muted-foreground">
-          Equity curve appears after a couple of steps.
+          {t("Equity curve appears after a couple of steps.")}
         </CardContent>
       </Card>
     )
@@ -736,26 +755,26 @@ function Positions({ rows }: { rows: Array<Position> }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Open positions</CardTitle>
+        <CardTitle>{t("Open positions")}</CardTitle>
       </CardHeader>
       <CardContent className="overflow-x-auto">
         {rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Flat.</p>
+          <p className="text-sm text-muted-foreground">{t("Flat.")}</p>
         ) : (
           <table className="w-full min-w-[820px] text-sm whitespace-nowrap [&_td]:px-1.5 [&_th]:px-1.5 [&_th]:font-normal">
             <thead className="text-left text-xs text-muted-foreground">
               <tr>
                 <th>#</th>
-                <th>Symbol</th>
-                <th>Side</th>
-                <th>Lev</th>
-                <th>Qty</th>
-                <th>Entry</th>
-                <th>Mark</th>
+                <th>{t("Symbol")}</th>
+                <th>{t("Side")}</th>
+                <th>{t("Lev")}</th>
+                <th>{t("Qty")}</th>
+                <th>{t("Entry")}</th>
+                <th>{t("Mark")}</th>
                 <th>SL</th>
                 <th>TP</th>
-                <th>Liq</th>
-                <th>Margin</th>
+                <th>{t("Liq")}</th>
+                <th>{t("Margin")}</th>
                 <th>uPnL</th>
               </tr>
             </thead>
@@ -791,9 +810,9 @@ function Positions({ rows }: { rows: Array<Position> }) {
 }
 
 const EXIT_LABEL: Record<string, string> = {
-  "take-profit": "Take-profit",
-  stop: "Stop-loss",
-  liquidated: "Liquidated",
+  "take-profit": mark("Take-profit"),
+  stop: mark("Stop-loss"),
+  liquidated: mark("Liquidated"),
 }
 
 function hold(sec: number) {
@@ -803,8 +822,8 @@ function hold(sec: number) {
   return h < 48 ? `${h}h ${m % 60}m` : `${Math.floor(h / 24)}d ${h % 24}h`
 }
 
-function stamp(t: number) {
-  return new Date(t * 1000).toLocaleString(undefined, {
+function stamp(sec: number) {
+  return new Date(sec * 1000).toLocaleString(undefined, {
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
@@ -815,17 +834,22 @@ function stamp(t: number) {
 
 function Trades({ rows }: { rows: Array<Trade> }) {
   const [only, setOnly] = useState("all")
-  const coins = Array.from(new Set(rows.map((t) => t.symbol)))
-  const shown = only === "all" ? rows : rows.filter((t) => t.symbol === only)
-  const total = (k: (t: Trade) => number) => shown.reduce((a, t) => a + k(t), 0)
-  const net = total((t) => t.pnl)
-  const wins = shown.filter((t) => t.pnl > 0).length
+  const coins = Array.from(new Set(rows.map((tr) => tr.symbol)))
+  const shown = only === "all" ? rows : rows.filter((tr) => tr.symbol === only)
+  const total = (k: (tr: Trade) => number) =>
+    shown.reduce((a, tr) => a + k(tr), 0)
+  const net = total((tr) => tr.pnl)
+  const wins = shown.filter((tr) => tr.pnl > 0).length
   return (
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center gap-2">
-        <CardTitle>Order history</CardTitle>
+        <CardTitle>{t("Order history")}</CardTitle>
         <span className="text-xs text-muted-foreground">
-          {shown.length} orders · {wins}W / {shown.length - wins}L
+          {t("{n} orders · {w}W / {l}L", {
+            n: shown.length,
+            w: wins,
+            l: shown.length - wins,
+          })}
         </span>
         {coins.length > 1 && (
           <div className="ml-auto flex flex-wrap gap-1">
@@ -841,7 +865,7 @@ function Trades({ rows }: { rows: Array<Trade> }) {
                     : "text-muted-foreground"
                 )}
               >
-                {c === "all" ? "All" : c.split("-")[0]}
+                {c === "all" ? t("All") : c.split("-")[0]}
               </button>
             ))}
           </div>
@@ -849,86 +873,92 @@ function Trades({ rows }: { rows: Array<Trade> }) {
       </CardHeader>
       <CardContent className="max-h-[32rem] overflow-auto">
         {shown.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No closed orders yet.</p>
+          <p className="text-sm text-muted-foreground">
+            {t("No closed orders yet.")}
+          </p>
         ) : (
           <table className="w-full min-w-[1100px] text-sm whitespace-nowrap">
             <thead className="sticky top-0 bg-card text-left text-xs text-muted-foreground">
               <tr className="[&>th]:px-1.5 [&>th]:py-1 [&>th]:font-normal">
                 <th>#</th>
-                <th>Symbol</th>
-                <th>Side</th>
-                <th>Opened</th>
-                <th>Closed</th>
-                <th>Held</th>
-                <th className="text-right">Qty</th>
-                <th className="text-right">Lev</th>
-                <th className="text-right">Entry</th>
-                <th className="text-right">Exit</th>
-                <th className="text-right">Margin</th>
-                <th className="text-right">Gross PnL</th>
-                <th className="text-right">Fees</th>
+                <th>{t("Symbol")}</th>
+                <th>{t("Side")}</th>
+                <th>{t("Opened")}</th>
+                <th>{t("Closed")}</th>
+                <th>{t("Held")}</th>
+                <th className="text-right">{t("Qty")}</th>
+                <th className="text-right">{t("Lev")}</th>
+                <th className="text-right">{t("Entry")}</th>
+                <th className="text-right">{t("Exit")}</th>
+                <th className="text-right">{t("Margin")}</th>
+                <th className="text-right">{t("Gross PnL")}</th>
+                <th className="text-right">{t("Fees")}</th>
                 <th className="text-right">Funding</th>
-                <th className="text-right">Net PnL</th>
+                <th className="text-right">{t("Net PnL")}</th>
                 <th className="text-right">ROE</th>
-                <th>Closed by</th>
+                <th>{t("Closed by")}</th>
               </tr>
             </thead>
             <tbody className="font-mono tabular-nums">
-              {shown.map((t) => {
-                const margin = t.margin_in ?? t.margin
-                const roe = t.roe_pct ?? (margin ? (t.pnl / margin) * 100 : 0)
+              {shown.map((tr) => {
+                const margin = tr.margin_in ?? tr.margin
+                const roe = tr.roe_pct ?? (margin ? (tr.pnl / margin) * 100 : 0)
                 return (
                   <tr
-                    key={`${t.id}-${t.closed}`}
+                    key={`${tr.id}-${tr.closed}`}
                     className="border-t [&>td]:px-1.5 [&>td]:py-1.5"
-                    title={t.reason}
+                    title={tr.reason}
                   >
-                    <td className="text-muted-foreground">#{t.id ?? "–"}</td>
+                    <td className="text-muted-foreground">#{tr.id ?? "–"}</td>
                     <td className="font-sans">
-                      {t.symbol.replace("-USDT-PERP", "")}
+                      {tr.symbol.replace("-USDT-PERP", "")}
                     </td>
                     <td>
-                      <Side s={t.side} />
+                      <Side s={tr.side} />
                     </td>
-                    <td className="text-xs">{stamp(t.opened)}</td>
-                    <td className="text-xs">{stamp(t.closed)}</td>
+                    <td className="text-xs">{stamp(tr.opened)}</td>
+                    <td className="text-xs">{stamp(tr.closed)}</td>
                     <td className="text-xs text-muted-foreground">
-                      {hold(t.closed - t.opened)}
+                      {hold(tr.closed - tr.opened)}
                     </td>
-                    <td className="text-right">{t.qty}</td>
-                    <td className="text-right">{t.leverage}x</td>
-                    <td className="text-right">{price(t.entry)}</td>
-                    <td className="text-right">{price(t.exit)}</td>
+                    <td className="text-right">{tr.qty}</td>
+                    <td className="text-right">{tr.leverage}x</td>
+                    <td className="text-right">{price(tr.entry)}</td>
+                    <td className="text-right">{price(tr.exit)}</td>
                     <td className="text-right">{num(margin, 2)}</td>
-                    <td className={cn("text-right", tone(t.gross_pnl ?? 0))}>
-                      {t.gross_pnl == null ? "–" : num(t.gross_pnl, 2)}
+                    <td className={cn("text-right", tone(tr.gross_pnl ?? 0))}>
+                      {tr.gross_pnl == null ? "–" : num(tr.gross_pnl, 2)}
                     </td>
                     <td className="text-right text-muted-foreground">
-                      {t.fees == null ? "–" : `-${num(t.fees, 3)}`}
+                      {tr.fees == null ? "–" : `-${num(tr.fees, 3)}`}
                     </td>
-                    <td className={cn("text-right", tone(t.funding ?? 0))}>
-                      {num(t.funding ?? 0, 3)}
+                    <td className={cn("text-right", tone(tr.funding ?? 0))}>
+                      {num(tr.funding ?? 0, 3)}
                     </td>
-                    <td className={cn("text-right font-semibold", tone(t.pnl))}>
-                      {t.pnl >= 0 ? "+" : ""}
-                      {num(t.pnl, 2)}
+                    <td
+                      className={cn("text-right font-semibold", tone(tr.pnl))}
+                    >
+                      {tr.pnl >= 0 ? "+" : ""}
+                      {num(tr.pnl, 2)}
                     </td>
                     <td className={cn("text-right", tone(roe))}>{pct(roe)}</td>
                     <td className="font-sans text-xs">
                       <span
                         className={cn(
                           "rounded px-1.5 py-0.5",
-                          t.exit_reason === "take-profit" &&
+                          tr.exit_reason === "take-profit" &&
                             "bg-emerald-500/15 text-emerald-500",
-                          t.exit_reason === "stop" &&
+                          tr.exit_reason === "stop" &&
                             "bg-red-500/15 text-red-500",
-                          t.exit_reason === "liquidated" &&
+                          tr.exit_reason === "liquidated" &&
                             "bg-amber-500/15 text-amber-500",
-                          !EXIT_LABEL[t.exit_reason] &&
+                          !EXIT_LABEL[tr.exit_reason] &&
                             "bg-muted text-muted-foreground"
                         )}
                       >
-                        {EXIT_LABEL[t.exit_reason] ?? `Haiku: ${t.exit_reason}`}
+                        {EXIT_LABEL[tr.exit_reason]
+                          ? t(EXIT_LABEL[tr.exit_reason])
+                          : `Haiku: ${tr.exit_reason}`}
                       </span>
                     </td>
                   </tr>
@@ -938,34 +968,34 @@ function Trades({ rows }: { rows: Array<Trade> }) {
             <tfoot className="sticky bottom-0 border-t-2 bg-card font-mono text-xs tabular-nums">
               <tr className="[&>td]:px-1.5 [&>td]:py-1.5">
                 <td colSpan={11} className="font-sans text-muted-foreground">
-                  Total ({shown.length})
+                  {t("Total ({n})", { n: shown.length })}
                 </td>
                 <td
                   className={cn(
                     "text-right",
-                    tone(total((t) => t.gross_pnl ?? 0))
+                    tone(total((tr) => tr.gross_pnl ?? 0))
                   )}
                 >
                   {num(
-                    total((t) => t.gross_pnl ?? 0),
+                    total((tr) => tr.gross_pnl ?? 0),
                     2
                   )}
                 </td>
                 <td className="text-right text-muted-foreground">
                   -
                   {num(
-                    total((t) => t.fees ?? 0),
+                    total((tr) => tr.fees ?? 0),
                     3
                   )}
                 </td>
                 <td
                   className={cn(
                     "text-right",
-                    tone(total((t) => t.funding ?? 0))
+                    tone(total((tr) => tr.funding ?? 0))
                   )}
                 >
                   {num(
-                    total((t) => t.funding ?? 0),
+                    total((tr) => tr.funding ?? 0),
                     3
                   )}
                 </td>
@@ -987,12 +1017,12 @@ function Log({ rows }: { rows: Array<{ t: number; msg: string }> }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Haiku log</CardTitle>
+        <CardTitle>{t("Haiku log")}</CardTitle>
       </CardHeader>
       <CardContent className="max-h-96 overflow-auto">
         {rows.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Run a step to see decisions.
+            {t("Run a step to see decisions.")}
           </p>
         ) : (
           <ul className="grid gap-1.5 text-sm">

@@ -13,6 +13,7 @@ import { extraNotes, lookalikeOf, resolveFrom, sendVerdict, splitFrom } from "@/
 import { short, useWallet } from "@/lib/wallet"
 import { readWallets } from "@/lib/wallet-store"
 import { lastScan, rememberScan } from "@/lib/wallet-scan"
+import { t } from "@/lib/i18n"
 
 type Props = {
   to?: string
@@ -44,12 +45,12 @@ export function SendCheck({ to = "", from, onChange }: Props) {
 
   const connectedNet = NETWORKS.find((n) => n.chainId === wallet.chainId)
   const options = [
-    { value: NONE, label: "None" },
+    { value: NONE, label: t("None") },
     ...(wallet.address && !saved.some((w) => w.address.toLowerCase() === wallet.address!.toLowerCase())
       ? [
           {
             value: connectedNet ? `${wallet.address}|${connectedNet.key}` : wallet.address,
-            label: `Connected ${short(wallet.address)}`,
+            label: t("Connected {address}", { address: short(wallet.address) }),
           },
         ]
       : []),
@@ -77,7 +78,7 @@ export function SendCheck({ to = "", from, onChange }: Props) {
     const value = input.trim()
     const detected = detectAddress(value)
     if (!detected.ok) return setError(detected.reason)
-    setStep("Checking…")
+    setStep(t("Checking…"))
     const fromDetected = fromAddr ? detectAddress(fromAddr) : undefined
     const fromFamily = fromAddr
       ? fromNet?.family ?? (fromDetected?.ok ? fromDetected.family : undefined)
@@ -91,8 +92,8 @@ export function SendCheck({ to = "", from, onChange }: Props) {
         ...sendVerdict({
           check: mismatch ? "medium" : "ok",
           // With a From wallet the user expects a history comparison; it cannot run here, so it counts as skipped.
-          skipped: fromAddr ? ["Your transfer history was not compared: only format checks are available for this network."] : [],
-          extra: [...extraNotes({ fromFamily, toFamily }), ...(fromAddr ? [] : ["Only format checks are available for this network."])],
+          skipped: fromAddr ? [t("Your transfer history was not compared: only format checks are available for this network.")] : [],
+          extra: [...extraNotes({ fromFamily, toFamily }), ...(fromAddr ? [] : [t("Only format checks are available for this network.")])],
         }),
         address: value,
       })
@@ -101,12 +102,12 @@ export function SendCheck({ to = "", from, onChange }: Props) {
     const net = (fromEvm ? fromNet : undefined) ?? NETWORKS.find((n) => n.chainId === 1)!
     let poisoning
     if (fromAddr && !fromEvm && fromFamily)
-      skipped.push("Your From wallet is not an EVM wallet, so the history and on-chain reads were skipped.")
+      skipped.push(t("Your From wallet is not an EVM wallet, so the history and on-chain reads were skipped."))
     else if (fromAddr) {
       try {
         let scan = lastScan(fromAddr, net.key)
         if (!scan) {
-          setStep("Reading your transfer history…")
+          setStep(t("Reading your transfer history…"))
           scan = await scanWallet(clientFor(net), getAddress(fromAddr), {
             lookback: 200_000n,
             chainId: net.chainId,
@@ -116,10 +117,10 @@ export function SendCheck({ to = "", from, onChange }: Props) {
         }
         poisoning = scan.poisoning
         if (!scan.complete)
-          skipped.push("Your transfer history was incomplete; the look-alike check may have missed something.")
+          skipped.push(t("Your transfer history was incomplete; the look-alike check may have missed something."))
       } catch {
         if (stale()) return
-        skipped.push("Could not read your transfer history; the look-alike check did not run.")
+        skipped.push(t("Could not read your transfer history; the look-alike check did not run."))
       }
     }
     const c = checkAddress(value, {
@@ -135,7 +136,7 @@ export function SendCheck({ to = "", from, onChange }: Props) {
     let isContract = false
     let tokenSymbol: string | undefined
     if (!fromAddr || fromEvm) {
-      setStep("Reading the address on-chain…")
+      setStep(t("Reading the address on-chain…"))
       const client = clientFor(net)
       try {
         const code = await client.getCode({ address: c.address! })
@@ -146,7 +147,7 @@ export function SendCheck({ to = "", from, onChange }: Props) {
             // most contracts are not tokens and revert here; the contract note already raises the verdict
             .catch(() => undefined)
       } catch {
-        skipped.push("Could not read this address on-chain, so contract and token checks did not run.")
+        skipped.push(t("Could not read this address on-chain, so contract and token checks did not run."))
       }
     }
     if (stale()) return
@@ -173,16 +174,16 @@ export function SendCheck({ to = "", from, onChange }: Props) {
   }
 
   return (
-    <section className="flex flex-col gap-4" aria-label="Send check">
+    <section className="flex flex-col gap-4" aria-label={t("Send check")}>
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <label htmlFor="send-to" className="text-xs text-muted-foreground">
-            To
+            {t("To")}
           </label>
           <Input
             id="send-to"
             value={input}
-            placeholder="Paste the address you are about to send to"
+            placeholder={t("Paste the address you are about to send to")}
             aria-invalid={!!error}
             aria-describedby={error ? "send-to-error" : undefined}
             onChange={(e) => {
@@ -201,7 +202,7 @@ export function SendCheck({ to = "", from, onChange }: Props) {
           )}
         </div>
         <div className="flex flex-col gap-1 sm:w-56">
-          <span className="text-xs text-muted-foreground">From</span>
+          <span className="text-xs text-muted-foreground">{t("From")}</span>
           <Select
             items={options}
             value={selected}
@@ -212,7 +213,7 @@ export function SendCheck({ to = "", from, onChange }: Props) {
               onChange?.({ to: validTo(), from: v && v !== NONE ? String(v) : undefined })
             }}
           >
-            <SelectTrigger aria-label="From wallet" className="w-full">
+            <SelectTrigger aria-label={t("From wallet")} className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -225,10 +226,10 @@ export function SendCheck({ to = "", from, onChange }: Props) {
           </Select>
         </div>
       </div>
-      {!resolved && <p className="text-xs text-muted-foreground">Pick your wallet to compare against your transfer history</p>}
+      {!resolved && <p className="text-xs text-muted-foreground">{t("Pick your wallet to compare against your transfer history")}</p>}
       <div className="flex items-center gap-3">
         <Button onClick={submit} disabled={!!step}>
-          Check
+          {t("Check")}
         </Button>
         {step && (
           <p role="status" className="text-sm text-muted-foreground">

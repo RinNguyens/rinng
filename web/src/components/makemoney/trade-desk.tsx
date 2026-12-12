@@ -3,6 +3,7 @@
 // cone, the open order's entry / TP1 / TP / SL / liquidation and a profit-or-loss shaded area,
 // and markers where orders were opened and closed. Right: the orders, in real time.
 import { useEffect, useMemo, useRef, useState } from "react"
+import type { ReactNode } from "react"
 import {
   BaselineSeries,
   CandlestickSeries,
@@ -30,7 +31,13 @@ import { cssColor } from "@/lib/chart-sync"
 import { ago, num, price, tone } from "@/lib/format"
 import { useBarClose, useLiveQuote } from "@/lib/live"
 import { cn } from "@/lib/utils"
+import { mark, t } from "@/lib/i18n"
 import { ChartTools } from "@/components/chart-tools"
+import { PlanHud } from "@/components/trade-plan"
+import type { PlanSetup, TradePlan } from "@/lib/api"
+import { defaultShow, setupsToDraw } from "@/lib/plan"
+import type { PlanShow } from "@/lib/plan"
+import { PositionOverlay } from "@/lib/position-overlay"
 
 type Candle = {
   time: number
@@ -87,16 +94,18 @@ export type Ind =
   | "rsi"
   | "macd"
   | "projection"
+  | "plan"
 export const INDICATORS: Array<{ id: Ind; label: string; color: string }> = [
   { id: "ema21", label: "EMA 21", color: "#f59e0b" },
   { id: "ema50", label: "EMA 50", color: "#38bdf8" },
   { id: "ema200", label: "EMA 200", color: "#a78bfa" },
   { id: "vwap", label: "VWAP", color: "#94a3b8" },
   { id: "bb", label: "Bollinger", color: "#f472b6" },
-  { id: "volume", label: "Volume", color: "#64748b" },
+  { id: "volume", label: mark("Volume"), color: "#64748b" },
   { id: "rsi", label: "RSI", color: "#c084fc" },
   { id: "macd", label: "MACD", color: "#22d3ee" },
-  { id: "projection", label: "Projection", color: "#60a5fa" },
+  { id: "projection", label: mark("Projection"), color: "#60a5fa" },
+  { id: "plan", label: mark("Long/Short plan"), color: "#26a69a" },
 ]
 const IND_KEY = "rinng.makemoney.indicators"
 const IND_DEFAULT: Record<Ind, boolean> = {
@@ -109,6 +118,7 @@ const IND_DEFAULT: Record<Ind, boolean> = {
   rsi: false,
   macd: false,
   projection: true,
+  plan: true,
 }
 function loadInd(): Record<Ind, boolean> {
   try {
@@ -237,11 +247,39 @@ export function TradeDesk({
     }
   }, [symbol, positions.length])
 
+  // Wyckoff / Elliott LONG / SHORT plan on the desk's timeframe (GET /api/plan), recomputed
+  // server-side when a candle closes.
+  const [plan, setPlan] = useState<TradePlan | null>(null)
+  const [planPick, setPlanPick] = useState<PlanShow | null>(null)
+  useEffect(() => {
+    setPlanPick(null)
+  }, [symbol])
+  useEffect(() => {
+    let alive = true
+    const q = new URLSearchParams({ symbol, exchange, tf })
+    const load = () =>
+      fetch(`/api/plan?${q}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((p: TradePlan | null) => alive && setPlan(p))
+        .catch(() => {})
+    load()
+    const id = setInterval(load, 60_000)
+    return () => {
+      alive = false
+      clearInterval(id)
+    }
+  }, [symbol, tf, rev])
+  const planShow: PlanShow = planPick ?? defaultShow(plan)
+  const planSetups = useMemo(
+    () => (ind.plan ? setupsToDraw(plan, planShow, planPick != null) : []),
+    [plan, planShow, planPick, ind.plan]
+  )
+
   const pos = positions.find((p) => p.symbol === symbol) ?? null
   const odds = pos ? (proj?.orders[String(pos.id)] ?? null) : null
   const cone = pos ? odds?.cone : proj?.flat[symbol]?.cone
   const mine = useMemo(
-    () => trades.filter((t) => t.symbol === symbol),
+    () => trades.filter((x) => x.symbol === symbol),
     [trades, symbol]
   )
   const { tick } = useLiveQuote(symbol, exchange)
@@ -252,7 +290,9 @@ export function TradeDesk({
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px]">
         <div className="flex h-[520px] min-w-0 flex-col xl:h-[640px]">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-foreground/10 px-3 py-2">
-            <span className="font-heading text-sm font-medium">Trade desk</span>
+            <span className="font-heading text-sm font-medium">
+              {t("Trade desk")}
+            </span>
             {symbols.length > 1 ? (
               <div className="flex gap-1">
                 {symbols.map((s) => (
@@ -302,7 +342,7 @@ export function TradeDesk({
                   className="inline-block size-1.5 rounded-full"
                   style={{ background: x.color, opacity: ind[x.id] ? 1 : 0.3 }}
                 />
-                {x.label}
+                {t(x.label)}
               </button>
             ))}
           </div>
@@ -314,6 +354,18 @@ export function TradeDesk({
             trades={mine}
             cone={ind.projection ? (cone ?? null) : null}
             ind={ind}
+            planSetups={planSetups}
+            hud={
+              ind.plan && plan ? (
+                <PlanHud
+                  plan={plan}
+                  symbol={symbol}
+                  exchange={exchange}
+                  show={planShow}
+                  onShow={setPlanPick}
+                />
+              ) : null
+            }
           />
         </div>
         <OrdersPanel
@@ -340,6 +392,8 @@ function Chart({
   trades,
   cone,
   ind,
+  planSetups,
+  hud,
 }: {
   data: Analysis | null
   tick: number | null
@@ -347,6 +401,8 @@ function Chart({
   trades: Array<DeskTrade>
   cone: Cone | null
   ind: Record<Ind, boolean>
+  planSetups: Array<PlanSetup>
+  hud: ReactNode
 }) {
   const host = useRef<HTMLDivElement>(null)
   const h = useRef<{
@@ -357,6 +413,7 @@ function Chart({
     cone: Array<ISeriesApi<"Line">>
     markers: ISeriesMarkersPluginApi<Time>
     lines: Array<IPriceLine>
+    position: PositionOverlay
   } | null>(null)
   const last = useRef<Candle | null>(null)
   const fitted = useRef(false)
@@ -427,7 +484,9 @@ function Chart({
       cone: coneLines,
       markers: createSeriesMarkers(candles, []),
       lines: [],
+      position: new PositionOverlay(-1),
     }
+    candles.attachPrimitive(h.current.position)
     setDrawn({ chart, candles })
     return () => {
       setDrawn(null)
@@ -441,9 +500,10 @@ function Chart({
     const x = h.current
     if (!x || !data?.candles.length) return
     const bar = data.tf_sec ?? 300
-    const snap = (t: number) => (Math.floor(t / bar) * bar) as Time
+    const snap = (sec: number) => (Math.floor(sec / bar) * bar) as Time
     const cs = data.candles.slice(-300)
     x.candles.setData(cs.map((k) => ({ ...k, time: k.time as Time })))
+    x.position.setLast(cs.length - 1)
     last.current = { ...cs[cs.length - 1] }
     const from = cs[0].time
     const tail = (s: Array<Pt>) =>
@@ -603,22 +663,22 @@ function Chart({
         })
       )
     const marks: Array<SeriesMarker<Time>> = []
-    for (const t of trades) {
-      if (t.closed < from) continue
-      if (t.opened >= from)
+    for (const tr of trades) {
+      if (tr.closed < from) continue
+      if (tr.opened >= from)
         marks.push({
-          time: snap(t.opened),
-          position: t.side === "long" ? "belowBar" : "aboveBar",
-          shape: t.side === "long" ? "arrowUp" : "arrowDown",
+          time: snap(tr.opened),
+          position: tr.side === "long" ? "belowBar" : "aboveBar",
+          shape: tr.side === "long" ? "arrowUp" : "arrowDown",
           color: "#60a5fa",
-          text: `#${t.id ?? ""} ${t.side === "long" ? "BUY" : "SELL"}`,
+          text: `#${tr.id ?? ""} ${tr.side === "long" ? t("BUY") : t("SELL")}`,
         })
       marks.push({
-        time: snap(t.closed),
+        time: snap(tr.closed),
         position: "inBar",
         shape: "circle",
-        color: t.pnl >= 0 ? UP : DOWN,
-        text: `#${t.id ?? ""} ${t.pnl >= 0 ? "+" : ""}${num(t.pnl, 2)}$`,
+        color: tr.pnl >= 0 ? UP : DOWN,
+        text: `#${tr.id ?? ""} ${tr.pnl >= 0 ? "+" : ""}${num(tr.pnl, 2)}$`,
       })
     }
     x.pnl.setData([])
@@ -644,7 +704,7 @@ function Chart({
         LineStyle.Dashed,
         2
       )
-      add(pos.liq, "#f59e0b", "LIQ", LineStyle.Dotted)
+      add(pos.liq, "#f59e0b", t("LIQ"), LineStyle.Dotted)
       if (pos.opened >= from)
         marks.push({
           time: snap(pos.opened),
@@ -652,7 +712,7 @@ function Chart({
           shape: pos.side === "long" ? "arrowUp" : "arrowDown",
           color: "#60a5fa",
           size: 2,
-          text: `#${pos.id ?? ""} ${pos.side === "long" ? "BUY" : "SELL"}`,
+          text: `#${pos.id ?? ""} ${pos.side === "long" ? t("BUY") : t("SELL")}`,
         })
       const g = "rgba(38,166,154,"
       const r = "rgba(239,83,80,"
@@ -676,10 +736,15 @@ function Chart({
     if (!fitted.current) {
       x.chart
         .timeScale()
-        .setVisibleLogicalRange({ from: cs.length - 140, to: cs.length + 30 })
+        .setVisibleLogicalRange({ from: cs.length - 140, to: cs.length + 45 })
       fitted.current = true
     }
   }, [data, pos, trades, cone, ind])
+
+  // Long/Short plan boxes
+  useEffect(() => {
+    h.current?.position.set(planSetups)
+  }, [planSetups, drawn])
 
   // the running candle follows every live tick
   useEffect(() => {
@@ -705,6 +770,7 @@ function Chart({
           autoFib
         />
       ) : null}
+      {hud}
     </div>
   )
 }
@@ -740,12 +806,12 @@ function OrdersPanel({
   return (
     <div className="flex min-h-0 flex-col border-t border-foreground/10 xl:h-[640px] xl:border-t-0 xl:border-l">
       <div className="flex items-center gap-2 border-b border-foreground/10 px-3 py-2">
-        <span className="font-heading text-sm font-medium">Orders</span>
+        <span className="font-heading text-sm font-medium">{t("Orders")}</span>
         <span className="relative flex size-2">
           <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-60" />
           <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
         </span>
-        <span className="text-xs text-muted-foreground">realtime</span>
+        <span className="text-xs text-muted-foreground">{t("realtime")}</span>
       </div>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
         {pos ? (
@@ -756,29 +822,33 @@ function OrdersPanel({
 
         <div>
           <div className="mb-1 text-xs text-muted-foreground">
-            Recent orders
+            {t("Recent orders")}
           </div>
           {trades.length === 0 ? (
-            <p className="text-xs text-muted-foreground">None closed yet.</p>
+            <p className="text-xs text-muted-foreground">
+              {t("None closed yet.")}
+            </p>
           ) : (
             <ul className="grid gap-1 text-xs">
-              {trades.slice(0, 6).map((t) => (
+              {trades.slice(0, 6).map((tr) => (
                 <li
-                  key={`${t.id}-${t.closed}`}
+                  key={`${tr.id}-${tr.closed}`}
                   className="flex items-center gap-2 font-mono tabular-nums"
                 >
-                  <span className="text-muted-foreground">#{t.id}</span>
+                  <span className="text-muted-foreground">#{tr.id}</span>
                   <span
                     className={
-                      t.side === "long" ? "text-emerald-500" : "text-red-500"
+                      tr.side === "long" ? "text-emerald-500" : "text-red-500"
                     }
                   >
-                    {t.side === "long" ? "BUY" : "SELL"}
+                    {tr.side === "long" ? t("BUY") : t("SELL")}
                   </span>
-                  <span className="text-muted-foreground">{ago(t.closed)}</span>
-                  <span className={cn("ml-auto font-semibold", tone(t.pnl))}>
-                    {t.pnl >= 0 ? "+" : ""}
-                    {num(t.pnl, 2)}$
+                  <span className="text-muted-foreground">
+                    {ago(tr.closed)}
+                  </span>
+                  <span className={cn("ml-auto font-semibold", tone(tr.pnl))}>
+                    {tr.pnl >= 0 ? "+" : ""}
+                    {num(tr.pnl, 2)}$
                   </span>
                 </li>
               ))}
@@ -787,9 +857,11 @@ function OrdersPanel({
         </div>
 
         <div>
-          <div className="mb-1 text-xs text-muted-foreground">Activity</div>
+          <div className="mb-1 text-xs text-muted-foreground">
+            {t("Activity")}
+          </div>
           {feed.length === 0 ? (
-            <p className="text-xs text-muted-foreground">Nothing yet.</p>
+            <p className="text-xs text-muted-foreground">{t("Nothing yet.")}</p>
           ) : (
             <ul className="grid gap-1.5 text-[11px] leading-snug">
               {feed.map((l) => (
@@ -856,7 +928,9 @@ function OpenOrder({
         <span className="text-[11px] text-muted-foreground">
           {ago(pos.opened)}
         </span>
-        {pos.be && <span className="text-[11px] text-sky-400">stop at BE</span>}
+        {pos.be && (
+          <span className="text-[11px] text-sky-400">{t("stop at BE")}</span>
+        )}
       </div>
       <div
         className={cn(
@@ -896,19 +970,21 @@ function OpenOrder({
 
       <div className="grid grid-cols-2 gap-x-3 gap-y-1 font-mono text-[11px] tabular-nums">
         <span>
-          to TP <b className="text-emerald-500">{num(toTp, 2)}%</b> · +
+          {t("to TP")} <b className="text-emerald-500">{num(toTp, 2)}%</b> · +
           {usd(reward)}
         </span>
         <span>
-          to SL <b className="text-red-500">{num(toSl, 2)}%</b> ·{" "}
+          {t("to SL")} <b className="text-red-500">{num(toSl, 2)}%</b> ·{" "}
           {pos.be ? "BE" : `${atStop >= 0 ? "+" : ""}${usd(atStop)}`}
         </span>
-        <span className="text-muted-foreground">liq {price(pos.liq)}</span>
+        <span className="text-muted-foreground">
+          {t("liq {price}", { price: price(pos.liq) })}
+        </span>
         <span className="text-muted-foreground">
           {left != null
             ? left > 0
-              ? `${num(left / 3600, 1)}h to time stop`
-              : "time stop"
+              ? t("{h}h to time stop", { h: num(left / 3600, 1) })
+              : t("time stop")
             : ""}
         </span>
       </div>
@@ -917,7 +993,9 @@ function OpenOrder({
         <div className="mt-3 border-t border-foreground/10 pt-2">
           <div className="mb-1 flex items-baseline justify-between text-[11px]">
             <span className="text-muted-foreground">
-              Projection {num((odds.horizon_bars * odds.bar_sec) / 3600, 1)}h
+              {t("Projection {h}h", {
+                h: num((odds.horizon_bars * odds.bar_sec) / 3600, 1),
+              })}
             </span>
             <span className={cn("font-mono font-semibold", tone(odds.ev_usd))}>
               EV {odds.ev_usd >= 0 ? "+" : "-"}${num(Math.abs(odds.ev_usd), 2)}
@@ -939,7 +1017,7 @@ function OpenOrder({
           </div>
           <div className="mt-1 flex justify-between font-mono text-[11px] tabular-nums">
             <span className="text-emerald-500">
-              TP first {num(odds.p_tp_first * 100, 0)}%
+              {t("TP first {p}%", { p: num(odds.p_tp_first * 100, 0) })}
             </span>
             {odds.p_tp1_before_sl != null && (
               <span className="text-muted-foreground">
@@ -947,7 +1025,7 @@ function OpenOrder({
               </span>
             )}
             <span className="text-red-500">
-              SL first {num(odds.p_sl_first * 100, 0)}%
+              {t("SL first {p}%", { p: num(odds.p_sl_first * 100, 0) })}
             </span>
           </div>
         </div>
@@ -965,9 +1043,10 @@ function Waiting({
 }) {
   return (
     <div className="rounded-lg border border-dashed p-3">
-      <div className="text-sm font-medium">No open order</div>
+      <div className="text-sm font-medium">{t("No open order")}</div>
       <div className="text-xs text-muted-foreground">
-        Waiting for the next signal{bias ? ` · market ${bias}` : ""}
+        {t("Waiting for the next signal")}
+        {bias ? ` · ${t("market {bias}", { bias })}` : ""}
       </div>
       {checklist?.ready && (
         <div className="mt-2 grid gap-1.5">
@@ -1001,7 +1080,7 @@ function Waiting({
                 </div>
                 {missing.length > 0 && (
                   <div className="mt-0.5 text-[11px] text-muted-foreground">
-                    needs: {missing.join(", ")}
+                    {t("needs: {list}", { list: missing.join(", ") })}
                   </div>
                 )}
               </div>

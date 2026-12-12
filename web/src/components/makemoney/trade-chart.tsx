@@ -19,6 +19,7 @@ import type {
 import { cssColor } from "@/lib/chart-sync"
 import { ago, num, price, tone } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { mark, t } from "@/lib/i18n"
 
 // 5m trading chart for the MakeMoney paper account (backend: src/rinng/makemoney_signals.py).
 // Layers: EMA 21/50/200, daily VWAP, BOS/CHoCH structure, support/resistance, the rule-based
@@ -124,15 +125,15 @@ const COL = {
   ema200: "#a78bfa",
   vwap: "#94a3b8",
 }
-const bar = (t: number) => (Math.floor(t / BAR) * BAR) as Time
+const bar = (sec: number) => (Math.floor(sec / BAR) * BAR) as Time
 type Layer = "ema" | "vwap" | "structure" | "levels" | "signals" | "orders"
 const LAYERS: Array<[Layer, string]> = [
-  ["signals", "Signals"],
-  ["orders", "My orders"],
+  ["signals", mark("Signals")],
+  ["orders", mark("My orders")],
   ["ema", "EMA 21/50/200"],
   ["vwap", "VWAP"],
   ["structure", "BOS / CHoCH"],
-  ["levels", "Support / resistance"],
+  ["levels", mark("Support / resistance")],
 ]
 
 export function TradeChart({
@@ -294,7 +295,7 @@ export function TradeChart({
 
   const open = positions.find((p) => p.symbol === symbol)
   const closed = useMemo(
-    () => trades.filter((t) => t.symbol === symbol),
+    () => trades.filter((x) => x.symbol === symbol),
     [trades, symbol]
   )
 
@@ -323,7 +324,7 @@ export function TradeChart({
     extra.current = { lines: [], series: [] }
     const first = cs[0].time
     const lastT = cs[cs.length - 1].time
-    const inView = (t: number) => t >= first && t <= lastT + BAR
+    const inView = (sec: number) => sec >= first && sec <= lastT + BAR
     const seg = (
       pts: Array<Pt>,
       color: string,
@@ -466,31 +467,31 @@ export function TradeChart({
           position: p.side === "long" ? "belowBar" : "aboveBar",
           shape: "circle",
           color: "#60a5fa",
-          text: `#${p.id ?? "?"} ${p.side === "long" ? "BUY" : "SELL"} x${p.leverage}`,
+          text: `#${p.id ?? "?"} ${p.side === "long" ? t("BUY") : t("SELL")} x${p.leverage}`,
         })
-      for (const t of closed) {
-        if (!inView(t.closed)) continue
-        const col = t.pnl >= 0 ? UP : DOWN
-        const a = Math.max(Number(bar(t.opened)), first)
-        const b = Number(bar(t.closed))
+      for (const tr of closed) {
+        if (!inView(tr.closed)) continue
+        const col = tr.pnl >= 0 ? UP : DOWN
+        const a = Math.max(Number(bar(tr.opened)), first)
+        const b = Number(bar(tr.closed))
         seg(
           b > a
             ? [
-                { time: a, value: t.entry },
-                { time: b, value: t.exit },
+                { time: a, value: tr.entry },
+                { time: b, value: tr.exit },
               ]
-            : [{ time: b, value: t.exit }],
+            : [{ time: b, value: tr.exit }],
           col,
           2,
           LineStyle.Dashed
         )
-        if (inView(t.opened)) entryMark(t)
+        if (inView(tr.opened)) entryMark(tr)
         marks.push({
-          time: bar(t.closed),
+          time: bar(tr.closed),
           position: "inBar",
           shape: "circle",
           color: col,
-          text: `#${t.id ?? "?"} ${t.pnl >= 0 ? "+" : ""}${num(t.pnl, 2)}$`,
+          text: `#${tr.id ?? "?"} ${tr.pnl >= 0 ? "+" : ""}${num(tr.pnl, 2)}$`,
         })
       }
       if (open) {
@@ -500,11 +501,11 @@ export function TradeChart({
         level(
           open.entry,
           "#60a5fa",
-          `#${open.id ?? "?"} ENTRY ${open.upnl >= 0 ? "+" : ""}${num(open.upnl, 2)}$`
+          `#${open.id ?? "?"} ${t("ENTRY")} ${open.upnl >= 0 ? "+" : ""}${num(open.upnl, 2)}$`
         )
         level(open.take, UP, `TP +${num(reward, 2)}$`, LineStyle.Dashed)
         level(open.stop, DOWN, `SL -${num(risk, 2)}$`, LineStyle.Dashed)
-        level(open.liq, "#f59e0b", "LIQ", LineStyle.Dotted)
+        level(open.liq, "#f59e0b", t("LIQ"), LineStyle.Dotted)
         if (inView(open.opened)) entryMark(open)
         const g = "rgba(38,166,154,",
           r = "rgba(239,83,80,"
@@ -538,8 +539,8 @@ export function TradeChart({
 
   const sm = data?.summary
   const sig = sm?.last_signal
-  const realized = closed.reduce((a, t) => a + t.pnl, 0)
-  const wins = closed.filter((t) => t.pnl > 0).length
+  const realized = closed.reduce((a, x) => a + x.pnl, 0)
+  const wins = closed.filter((x) => x.pnl > 0).length
   const bull = sm?.bias.startsWith("bull")
   const bear = sm?.bias.startsWith("bear")
 
@@ -567,7 +568,7 @@ export function TradeChart({
           ))}
         </div>
         <span className="text-xs text-muted-foreground">
-          {data?.strategy?.tf ?? "5m"} · Binance live
+          {data?.strategy?.tf ?? "5m"} · {t("Binance live")}
         </span>
         <div className="ml-auto flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs tabular-nums">
           {sm && <span>{price(sm.price)}</span>}
@@ -581,7 +582,7 @@ export function TradeChart({
             </span>
           )}
           <span>
-            Realized{" "}
+            {t("Realized")}{" "}
             <b className={tone(realized)}>
               {realized >= 0 ? "+" : ""}
               {num(realized, 2)}$
@@ -590,7 +591,7 @@ export function TradeChart({
           <span className="text-muted-foreground">
             {closed.length
               ? `${wins}W / ${closed.length - wins}L`
-              : "no orders"}
+              : t("no orders")}
           </span>
         </div>
       </div>
@@ -609,7 +610,7 @@ export function TradeChart({
           >
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs text-muted-foreground">
-                Latest signal
+                {t("Latest signal")}
               </span>
               {sig ? (
                 <>
@@ -636,15 +637,15 @@ export function TradeChart({
                     )}
                   >
                     {sig.outcome === "win"
-                      ? "hit TP"
+                      ? t("hit TP")
                       : sig.outcome === "loss"
-                        ? "hit SL"
-                        : "running"}
+                        ? t("hit SL")
+                        : t("running")}
                   </span>
                 </>
               ) : (
                 <span className="text-sm text-muted-foreground">
-                  none in the last 5 days
+                  {t("none in the last 5 days")}
                 </span>
               )}
             </div>
@@ -652,16 +653,16 @@ export function TradeChart({
               <>
                 <div className="mt-2 grid grid-cols-3 gap-2 font-mono text-xs tabular-nums">
                   <div>
-                    <div className="text-muted-foreground">Entry</div>
+                    <div className="text-muted-foreground">{t("Entry")}</div>
                     {price(sig.entry)}
                   </div>
                   <div>
-                    <div className="text-red-500">Stop</div>
+                    <div className="text-red-500">{t("Stop loss")}</div>
                     {price(sig.stop)}
                   </div>
                   <div>
                     <div className="text-emerald-500">
-                      Target {data.strategy?.tp2_r ?? 3}R
+                      {t("Target {r}R", { r: data.strategy?.tp2_r ?? 3 })}
                     </div>
                     {price(sig.take)}
                   </div>
@@ -675,12 +676,14 @@ export function TradeChart({
             )}
             <p className="mt-2 text-xs text-muted-foreground">
               {autoSignal
-                ? "Auto-trade is on: a new signal opens a simulated order at the next market price."
-                : "Auto-trade is off: signals are only drawn."}
+                ? t(
+                    "Auto-trade is on: a new signal opens a simulated order at the next market price."
+                  )
+                : t("Auto-trade is off: signals are only drawn.")}
             </p>
           </div>
           <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-lg border p-3 text-xs">
-            <Stat label="Bias">
+            <Stat label={t("Bias")}>
               <span
                 className={cn(
                   "font-semibold",
@@ -691,9 +694,13 @@ export function TradeChart({
                 {sm.bias}
               </span>
             </Stat>
-            <Stat label="1h trend">
+            <Stat label={t("1h trend")}>
               <span className={tone(sm.h1_trend)}>
-                {sm.h1_trend > 0 ? "up" : sm.h1_trend < 0 ? "down" : "flat"}
+                {sm.h1_trend > 0
+                  ? t("up")
+                  : sm.h1_trend < 0
+                    ? t("down")
+                    : t("flat")}
               </span>
             </Stat>
             <Stat label="RSI 14">
@@ -714,7 +721,8 @@ export function TradeChart({
             <Stat label="vs EMA200">
               {sm.ema200 ? (
                 <span className={tone(sm.price - sm.ema200)}>
-                  {sm.price >= sm.ema200 ? "above" : "below"} {price(sm.ema200)}
+                  {sm.price >= sm.ema200 ? t("above") : t("below")}{" "}
+                  {price(sm.ema200)}
                 </span>
               ) : (
                 "–"
@@ -722,10 +730,10 @@ export function TradeChart({
             </Stat>
             <Stat label="VWAP">
               <span className={tone(sm.price - sm.vwap)}>
-                {sm.price >= sm.vwap ? "above" : "below"} {price(sm.vwap)}
+                {sm.price >= sm.vwap ? t("above") : t("below")} {price(sm.vwap)}
               </span>
             </Stat>
-            <Stat label="Structure">
+            <Stat label={t("Structure")}>
               {sm.last_structure ? (
                 <span
                   className={
@@ -734,14 +742,19 @@ export function TradeChart({
                       : "text-red-500"
                   }
                 >
-                  {sm.last_structure.kind} {sm.last_structure.dir} @{" "}
-                  {price(sm.last_structure.price)}
+                  {sm.last_structure.kind}{" "}
+                  {sm.last_structure.dir === "up"
+                    ? t("up")
+                    : sm.last_structure.dir === "down"
+                      ? t("down")
+                      : sm.last_structure.dir}{" "}
+                  @ {price(sm.last_structure.price)}
                 </span>
               ) : (
                 "–"
               )}
             </Stat>
-            <Stat label="Nearest S / R">
+            <Stat label={t("Nearest S / R")}>
               <span className="text-emerald-500">
                 {data.support[0] ? price(data.support[0]) : "–"}
               </span>
@@ -750,11 +763,11 @@ export function TradeChart({
                 {data.resistance[0] ? price(data.resistance[0]) : "–"}
               </span>
             </Stat>
-            <Stat label="Signal record (5d)">
-              {sm.signal_stats.count} signals · {sm.signal_stats.wins}✓{" "}
-              {sm.signal_stats.losses}✗
+            <Stat label={t("Signal record (5d)")}>
+              {t("{n} signals", { n: sm.signal_stats.count })} ·{" "}
+              {sm.signal_stats.wins}✓ {sm.signal_stats.losses}✗
             </Stat>
-            <Stat label={`Hit rate @${data.strategy?.tp2_r ?? 3}R`}>
+            <Stat label={t("Hit rate @{r}R", { r: data.strategy?.tp2_r ?? 3 })}>
               {sm.signal_stats.hit_rate != null ? (
                 <span
                   className={
@@ -770,8 +783,9 @@ export function TradeChart({
                 "–"
               )}{" "}
               <span className="text-muted-foreground">
-                (break-even ≈ {num(100 / (1 + (data.strategy?.tp2_r ?? 3)), 0)}
-                %)
+                {t("(break-even ≈ {p}%)", {
+                  p: num(100 / (1 + (data.strategy?.tp2_r ?? 3)), 0),
+                })}
               </span>
             </Stat>
           </div>
@@ -791,7 +805,7 @@ export function TradeChart({
                 : "text-muted-foreground line-through"
             )}
           >
-            {label}
+            {t(label)}
           </button>
         ))}
       </div>
@@ -800,7 +814,7 @@ export function TradeChart({
         <div ref={host} className="absolute inset-0" />
         {!data && !err && (
           <div className="absolute inset-0 grid place-items-center text-sm text-muted-foreground">
-            Loading analysis…
+            {t("Loading analysis…")}
           </div>
         )}
         {err && (
@@ -811,17 +825,19 @@ export function TradeChart({
       </div>
 
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <Legend color="#22c55e" label="▲ Long signal" />
-        <Legend color="#f43f5e" label="▼ Short signal" />
-        <span>✓ hit TP · ✗ hit SL · ● running</span>
+        <Legend color="#22c55e" label={`▲ ${t("Long signal")}`} />
+        <Legend color="#f43f5e" label={`▼ ${t("Short signal")}`} />
+        <span>
+          ✓ {t("hit TP")} · ✗ {t("hit SL")} · ● {t("running")}
+        </span>
         <Legend color={COL.ema21} label="EMA21" />
         <Legend color={COL.ema50} label="EMA50" />
         <Legend color={COL.ema200} label="EMA200" />
-        <Legend color="#60a5fa" label="My order entry" />
-        <Legend color={UP} label="Win / TP" dashed />
-        <Legend color={DOWN} label="Loss / SL" dashed />
-        <Legend color="#f59e0b" label="Liquidation" dashed />
-        <Legend color="#c084fc" label="RSI (lower pane)" />
+        <Legend color="#60a5fa" label={t("My order entry")} />
+        <Legend color={UP} label={t("Win / TP")} dashed />
+        <Legend color={DOWN} label={t("Loss / SL")} dashed />
+        <Legend color="#f59e0b" label={t("Liquidation")} dashed />
+        <Legend color="#c084fc" label={t("RSI (lower pane)")} />
       </div>
     </div>
   )

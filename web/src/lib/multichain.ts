@@ -2,6 +2,8 @@ import { poisoning, tronAddress, tronHex } from "./chains"
 import type { Family, Lookalike, Movement } from "./chains"
 import type { Severity } from "./scan"
 import type { Score, ScoreItem } from "./score"
+import { fill, mark, t } from "@/lib/i18n"
+import type { Vars } from "@/lib/i18n"
 
 // Read-only safety checks for the non-EVM addresses a multichain wallet hands out. Each chain is
 // drained differently, so each gets the checks that matter there:
@@ -20,7 +22,10 @@ export type NonEvm = Exclude<Family, "evm">
 
 export type ChainFinding = {
   severity: Severity
+  /** In the current language. */
   title: string
+  /** The English title: a stable id (watchlist fingerprints), whatever the language. Defaults to `title`. */
+  id?: string
   note: string
   /** Shown on the right of the row: an amount, a count. */
   amount?: string
@@ -29,6 +34,7 @@ export type ChainFinding = {
 }
 
 export type ChainSection = {
+  /** English (mark), also an id (fingerprints, the score): show it with t(title). */
   title: string
   findings: Array<ChainFinding>
   /** Said when there are no findings, or above them. */
@@ -44,57 +50,63 @@ export type ChainReport = {
   complete: boolean
 }
 
-/** The steps each chain's check walks through, in order, before the score. */
+/** The steps each chain's check walks through, in order, before the score. English (mark): show with t(). */
 export const PLANS: Record<NonEvm, Array<{ title: string; body: string }>> = {
   tron: [
     {
-      title: "Permissions",
-      body: "Who can sign for the account: owner and active keys.",
+      title: mark("Permissions"),
+      body: mark("Who can sign for the account: owner and active keys."),
     },
     {
-      title: "TRC-20 approvals",
-      body: "Allowances the wallet granted, re-read on-chain.",
+      title: mark("TRC-20 approvals"),
+      body: mark("Allowances the wallet granted, re-read on-chain."),
     },
     {
-      title: "Poisoning",
-      body: "Look-alike addresses planted in the TRC-20 history.",
+      title: mark("Poisoning"),
+      body: mark("Look-alike addresses planted in the TRC-20 history."),
     },
   ],
   solana: [
     {
-      title: "Account owner",
-      body: "Still a wallet owned by the System Program.",
+      title: mark("Account owner"),
+      body: mark("Still a wallet owned by the System Program."),
     },
     {
-      title: "Token delegates",
-      body: "SPL delegates and close authorities on token accounts.",
+      title: mark("Token delegates"),
+      body: mark("SPL delegates and close authorities on token accounts."),
     },
     {
-      title: "Poisoning",
-      body: "Look-alike addresses in recent transactions.",
+      title: mark("Poisoning"),
+      body: mark("Look-alike addresses in recent transactions."),
     },
   ],
   bitcoin: [
     {
-      title: "Address & reuse",
-      body: "Address type and how often it was reused.",
+      title: mark("Address & reuse"),
+      body: mark("Address type and how often it was reused."),
     },
-    { title: "Dust", body: "Tiny outputs sent to link and track the wallet." },
     {
-      title: "Poisoning",
-      body: "Look-alike addresses in recent transactions.",
+      title: mark("Dust"),
+      body: mark("Tiny outputs sent to link and track the wallet."),
+    },
+    {
+      title: mark("Poisoning"),
+      body: mark("Look-alike addresses in recent transactions."),
     },
   ],
   stellar: [
     {
-      title: "Signers",
-      body: "Who can sign for the account, and the thresholds.",
+      title: mark("Signers"),
+      body: mark("Who can sign for the account, and the thresholds."),
     },
     {
-      title: "Assets & claims",
-      body: "Trustlines and unsolicited claimable balances.",
+      title: mark("Assets & claims"),
+      body: mark("Trustlines and unsolicited claimable balances."),
     },
-    { title: "Poisoning", body: "Look-alike senders in recent payments." },
+    {
+      title: mark("Poisoning"),
+      body: mark("Look-alike senders in recent payments."),
+    },
   ],
 }
 
@@ -138,7 +150,10 @@ async function request<T>(
       throw new Error(
         said?.error?.message ??
           said?.detail ??
-          `${new URL(url, "http://localhost").host} answered ${r.status}`
+          t("{host} answered {status}", {
+            host: new URL(url, "http://localhost").host,
+            status: r.status,
+          })
       )
     }
     return (await r.json()) as T
@@ -164,8 +179,14 @@ async function pool<T, TResult>(
   return out
 }
 
-const plural = (n: number, word: string) =>
-  `${n} ${n === 1 ? word : word.endsWith("y") ? `${word.slice(0, -1)}ies` : `${word}s`}`
+/** "{n} thing" or "{n} things", in the current language. */
+const count = (n: number, one: string, many: string) =>
+  t(n === 1 ? one : many, { n })
+/** A finding's title in the current language, with the English text as its id. */
+const titled = (en: string, vars?: Vars) => ({
+  title: t(en, vars),
+  id: fill(en, vars),
+})
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`
 const fmt = (units: bigint, decimals: number) => {
   const n = Number(units) / 10 ** decimals
@@ -180,80 +201,140 @@ function poisonSection(
 ) {
   const p = poisoning(moves, owner)
   const section: ChainSection = {
-    title: "Poisoning",
+    title: mark("Poisoning"),
     complete,
     summary: p.suspects.length
-      ? `${plural(p.suspects.length, "look-alike address")} planted in ${read}. Never copy an address from your history.`
-      : `No look-alike addresses in ${read} (${plural(p.counterparties, "real counterparty")} checked).`,
+      ? t(
+          "{count} planted in {read}. Never copy an address from your history.",
+          {
+            count: count(
+              p.suspects.length,
+              mark("{n} look-alike address"),
+              mark("{n} look-alike addresses")
+            ),
+            read,
+          }
+        )
+      : t("No look-alike addresses in {read} ({count} checked).", {
+          read,
+          count: count(
+            p.counterparties,
+            mark("{n} real counterparty"),
+            mark("{n} real counterparties")
+          ),
+        }),
     findings: p.suspects.map((s) => ({
       severity: "high" as const,
-      title: `${short(s.address)} imitates ${short(s.imitates)}`,
-      note: `Same start and end as an address you paid, planted ${s.planted}×${s.zeroValue ? `, ${s.zeroValue} zero-value` : ""}. Do not send to it.`,
+      ...titled(mark("{address} imitates {target}"), {
+        address: short(s.address),
+        target: short(s.imitates),
+      }),
+      note: s.zeroValue
+        ? t(
+            "Same start and end as an address you paid, planted {n}×, {zero} zero-value. Do not send to it.",
+            { n: s.planted, zero: s.zeroValue }
+          )
+        : t(
+            "Same start and end as an address you paid, planted {n}×. Do not send to it.",
+            { n: s.planted }
+          ),
       points: 5,
     })),
   }
   return { section, suspects: p.suspects }
 }
 
-/** Keys and weights of one permission: can someone else sign alone, can the owner? */
+/** Keys and weights of one permission: can someone else sign alone, can the owner?
+ *  `name` is English (it goes into the finding's id); `label` is the name as shown. */
 export function judgeKeys(
   name: string,
   self: string,
   threshold: number,
-  keys: Array<{ address: string; weight: number }>
+  keys: Array<{ address: string; weight: number }>,
+  label = t(name)
 ): ChainFinding | null {
-  const t = Math.max(1, threshold)
+  const th = Math.max(1, threshold)
   const own = keys
     .filter((k) => k.address === self)
     .reduce((s, k) => s + k.weight, 0)
   const others = keys.filter((k) => k.address !== self && k.weight > 0)
   const theirs = others.reduce((s, k) => s + k.weight, 0)
   const who = others.map((k) => short(k.address)).join(", ")
-  const strongest = others.find((k) => k.weight >= t)
+  const head = (en: string) => ({
+    title: t(en, { name: label }),
+    id: fill(en, { name }),
+  })
+  const strongest = others.find((k) => k.weight >= th)
   if (strongest)
     return {
       severity: "high",
-      title: `${name}: another key can sign alone`,
+      ...head(mark("{name}: another key can sign alone")),
       note:
-        own >= t
-          ? `${short(strongest.address)} can sign for this account without you (threshold ${t}). Unless you added it yourself, the account is compromised: move funds to a fresh wallet.`
-          : `Your own key can no longer sign; ${short(strongest.address)} controls the account (threshold ${t}). This is how permission-hijack scams take wallets. Do not deposit here.`,
+        own >= th
+          ? t(
+              "{key} can sign for this account without you (threshold {threshold}). Unless you added it yourself, the account is compromised: move funds to a fresh wallet.",
+              { key: short(strongest.address), threshold: th }
+            )
+          : t(
+              "Your own key can no longer sign; {key} controls the account (threshold {threshold}). This is how permission-hijack scams take wallets. Do not deposit here.",
+              { key: short(strongest.address), threshold: th }
+            ),
       points: 60,
     }
-  if (theirs >= t)
-    return own >= t
+  if (theirs >= th)
+    return own >= th
       ? {
           severity: "high",
-          title: `${name}: other keys can sign without you`,
-          note: `${who} together reach the threshold of ${t} without your key. Unless you set up this multisig yourself, move funds to a fresh wallet.`,
+          ...head(mark("{name}: other keys can sign without you")),
+          note: t(
+            "{who} together reach the threshold of {threshold} without your key. Unless you set up this multisig yourself, move funds to a fresh wallet.",
+            { who, threshold: th }
+          ),
           points: 30,
         }
       : {
           severity: "medium",
-          title: `${name}: run by other keys`,
-          note: `${others.length} other keys (${who}) sign together; ${own ? "your key alone is not enough" : "your own key has no weight"}. Normal for an organisation's multisig; if this is your personal wallet, it is no longer yours.`,
+          ...head(mark("{name}: run by other keys")),
+          note: own
+            ? t(
+                "{n} other keys ({who}) sign together; your key alone is not enough. Normal for an organisation's multisig; if this is your personal wallet, it is no longer yours.",
+                { n: others.length, who }
+              )
+            : t(
+                "{n} other keys ({who}) sign together; your own key has no weight. Normal for an organisation's multisig; if this is your personal wallet, it is no longer yours.",
+                { n: others.length, who }
+              ),
           points: 15,
         }
   if (!others.length)
-    return own >= t
+    return own >= th
       ? null
       : {
           severity: "high",
-          title: `${name}: no key can sign`,
-          note: `Weights never reach the threshold of ${t}: the account is locked.`,
+          ...head(mark("{name}: no key can sign")),
+          note: t(
+            "Weights never reach the threshold of {threshold}: the account is locked.",
+            { threshold: th }
+          ),
           points: 30,
         }
-  if (own < t)
+  if (own < th)
     return {
       severity: "medium",
-      title: `${name}: multisig`,
-      note: `You need co-signers (${who}) to reach the threshold of ${t}. Fine if you set this up yourself.`,
+      ...head(mark("{name}: multisig")),
+      note: t(
+        "You need co-signers ({who}) to reach the threshold of {threshold}. Fine if you set this up yourself.",
+        { who, threshold: th }
+      ),
       points: 5,
     }
   return {
     severity: "medium",
-    title: `${name}: extra key`,
-    note: `${who} was added but cannot sign alone. Remove it if you don't know it.`,
+    ...head(mark("{name}: extra key")),
+    note: t(
+      "{who} was added but cannot sign alone. Remove it if you don't know it.",
+      { who }
+    ),
     points: 10,
   }
 }
@@ -327,7 +408,7 @@ export async function scanTron(
     const owner = acct.owner_permission
     if (owner) {
       const j = judgeKeys(
-        "Owner permission",
+        mark("Owner permission"),
         address,
         owner.threshold,
         owner.keys
@@ -335,24 +416,26 @@ export async function scanTron(
       if (j) perms.push(j)
     }
     for (const p of acct.active_permission ?? []) {
+      const pn = { name: p.permission_name ?? "active" }
       const j = judgeKeys(
-        `Active permission “${p.permission_name ?? "active"}”`,
+        fill(mark("Active permission “{name}”"), pn),
         address,
         p.threshold,
-        p.keys
+        p.keys,
+        t("Active permission “{name}”", pn)
       )
       if (j) perms.push(j)
     }
   }
   const permissions: ChainSection = {
-    title: "Permissions",
+    title: mark("Permissions"),
     complete: true,
     findings: perms,
     summary: !activated
-      ? "Account not activated on Tron yet: nothing to hijack."
+      ? t("Account not activated on Tron yet: nothing to hijack.")
       : perms.length
-        ? "Someone other than this address appears in its permissions."
-        : "Only this address's own key can sign for it.",
+        ? t("Someone other than this address appears in its permissions.")
+        : t("Only this address's own key can sign for it."),
   }
 
   o.onProgress?.(1)
@@ -373,7 +456,7 @@ export async function scanTron(
       : { items: [], complete: true },
   ])
   const tokens = new Map(
-    history.items.map((t) => [t.token_info.address, t.token_info])
+    history.items.map((h) => [h.token_info.address, h.token_info])
   )
   const approvals = new Map<string, { token: string; spender: string }>()
   for (const tx of txs.items) {
@@ -428,51 +511,76 @@ export async function scanTron(
       const info = tokens.get(a.token)
       const unlimited = a.amount >= TRON_UNLIMITED
       const amount = unlimited
-        ? "unlimited"
+        ? t("unlimited")
         : info
           ? `${fmt(a.amount, info.decimals)} ${info.symbol}`
-          : "limited"
+          : t("limited")
       const title = `${info?.symbol ?? short(a.token)} → ${short(a.spender)}`
       if (!a.contract)
         return {
           severity: "high",
           title,
           amount,
-          note: "Allowance to a plain wallet, not a contract. Drainers use this. Revoke it on Tronscan.",
+          note: t(
+            "Allowance to a plain wallet, not a contract. Drainers use this. Revoke it on Tronscan."
+          ),
         }
       if (unlimited)
         return {
           severity: "medium",
           title,
           amount,
-          note: "Unlimited allowance to a contract: if it is hacked, the whole balance can go. Revoke it if you no longer use it.",
+          note: t(
+            "Unlimited allowance to a contract: if it is hacked, the whole balance can go. Revoke it if you no longer use it."
+          ),
         }
       return {
         severity: "low",
         title,
         amount,
-        note: "Limited allowance to a contract.",
+        note: t("Limited allowance to a contract."),
       }
     })
+  const outgoing = count(
+    txs.items.length,
+    mark("{n} outgoing transaction"),
+    mark("{n} outgoing transactions")
+  )
   const approvalSection: ChainSection = {
-    title: "TRC-20 approvals",
+    title: mark("TRC-20 approvals"),
     complete: txs.complete && approvals.size <= 40 && !unread,
     findings: allowances,
     summary: allowances.length
-      ? `${plural(allowances.length, "live allowance")} out of ${plural(approvals.size, "approval")} found in ${plural(txs.items.length, "outgoing transaction")}.`
-      : `No live TRC-20 allowances in ${plural(txs.items.length, "outgoing transaction")}.`,
+      ? t("{live} out of {all} found in {txs}.", {
+          live: count(
+            allowances.length,
+            mark("{n} live allowance"),
+            mark("{n} live allowances")
+          ),
+          all: count(
+            approvals.size,
+            mark("{n} approval"),
+            mark("{n} approvals")
+          ),
+          txs: outgoing,
+        })
+      : t("No live TRC-20 allowances in {txs}.", { txs: outgoing }),
   }
 
   o.onProgress?.(2)
-  const moves = history.items.map((t) => ({
-    from: t.from,
-    to: t.to,
-    value: t.value !== "0",
+  const moves = history.items.map((h) => ({
+    from: h.from,
+    to: h.to,
+    value: h.value !== "0",
   }))
   const poison = poisonSection(
     moves,
     address,
-    `the last ${plural(history.items.length, "TRC-20 transfer")}`,
+    count(
+      history.items.length,
+      mark("the last {n} TRC-20 transfer"),
+      mark("the last {n} TRC-20 transfers")
+    ),
     history.complete
   )
 
@@ -551,7 +659,7 @@ async function rpc<T>(
     method,
     params,
   })
-  if (!r) throw new Error(`Solana RPC has no ${method}`)
+  if (!r) throw new Error(t("Solana RPC has no {method}", { method }))
   if (r.error) throw new Error(r.error.message)
   return r.result as T
 }
@@ -621,24 +729,31 @@ export async function scanSolana(
   if (owner && TOKEN_PROGRAMS.includes(owner))
     ownerFindings.push({
       severity: "medium",
-      title: "This is a token account, not a wallet",
-      note: "Paste the wallet (owner) address instead: a token account holds one token for a wallet.",
+      ...titled(mark("This is a token account, not a wallet")),
+      note: t(
+        "Paste the wallet (owner) address instead: a token account holds one token for a wallet."
+      ),
     })
   else if (owner && owner !== SYSTEM)
     ownerFindings.push({
       severity: "high",
-      title: "Account reassigned to a program",
-      note: `It is owned by ${short(owner)}, not the System Program. Drainers trick wallets into signing an "assign", after which the program, not your key, decides what happens to it. Stop using it.`,
+      ...titled(mark("Account reassigned to a program")),
+      note: t(
+        "It is owned by {owner}, not the System Program. Drainers trick wallets into signing an “assign”, after which the program, not your key, decides what happens to it. Stop using it.",
+        { owner: short(owner) }
+      ),
       points: 60,
     })
   const ownerSection: ChainSection = {
-    title: "Account owner",
+    title: mark("Account owner"),
     complete: true,
     findings: ownerFindings,
     summary: !info.value
-      ? "No SOL account on-chain yet (never funded)."
+      ? t("No SOL account on-chain yet (never funded).")
       : owner === SYSTEM
-        ? "A plain wallet, owned by the System Program: only its key can sign."
+        ? t(
+            "A plain wallet, owned by the System Program: only its key can sign."
+          )
         : "",
   }
 
@@ -655,39 +770,66 @@ export async function scanSolana(
   const accounts = lists.flatMap((l) => l.value)
   const tokenFindings: Array<ChainFinding> = []
   for (const a of accounts) {
-    const t = a.account.data.parsed.info
-    const delegated = BigInt(t.delegatedAmount?.amount ?? "0")
-    if (t.delegate && delegated > 0n) {
+    const ti = a.account.data.parsed.info
+    const delegated = BigInt(ti.delegatedAmount?.amount ?? "0")
+    if (ti.delegate && delegated > 0n) {
       const unlimited = delegated >= U64_MAX
+      const v = {
+        delegate: short(ti.delegate),
+        balance: ti.tokenAmount.uiAmountString,
+      }
       tokenFindings.push({
         severity: "high",
-        title: `${short(t.mint)} → delegate ${short(t.delegate)}`,
+        ...titled(mark("{mint} → delegate {delegate}"), {
+          mint: short(ti.mint),
+          delegate: short(ti.delegate),
+        }),
         amount: unlimited
-          ? "unlimited"
-          : (t.delegatedAmount?.uiAmountString ?? "some"),
-        note: `${short(t.delegate)} can move ${unlimited ? "all" : "this much"} of this token without asking you (balance ${t.tokenAmount.uiAmountString}). Revoke it in your wallet unless an app you trust needs it right now.`,
+          ? t("unlimited")
+          : (ti.delegatedAmount?.uiAmountString ?? t("some")),
+        note: unlimited
+          ? t(
+              "{delegate} can move all of this token without asking you (balance {balance}). Revoke it in your wallet unless an app you trust needs it right now.",
+              v
+            )
+          : t(
+              "{delegate} can move this much of this token without asking you (balance {balance}). Revoke it in your wallet unless an app you trust needs it right now.",
+              v
+            ),
       })
     }
-    if (t.closeAuthority && t.closeAuthority !== address)
+    if (ti.closeAuthority && ti.closeAuthority !== address)
       tokenFindings.push({
         severity: "low",
-        title: `${short(t.mint)}: close authority ${short(t.closeAuthority)}`,
-        note: "Someone else can close this token account once it is empty and keep its rent deposit.",
+        ...titled(mark("{mint}: close authority {authority}"), {
+          mint: short(ti.mint),
+          authority: short(ti.closeAuthority),
+        }),
+        note: t(
+          "Someone else can close this token account once it is empty and keep its rent deposit."
+        ),
       })
-    if (t.state === "frozen")
+    if (ti.state === "frozen")
       tokenFindings.push({
         severity: "low",
-        title: `${short(t.mint)}: frozen`,
-        note: "The token's issuer froze this account; it cannot be moved.",
+        ...titled(mark("{mint}: frozen"), { mint: short(ti.mint) }),
+        note: t("The token's issuer froze this account; it cannot be moved."),
       })
   }
+  const tokenAccounts = count(
+    accounts.length,
+    mark("{n} token account"),
+    mark("{n} token accounts")
+  )
   const tokenSection: ChainSection = {
-    title: "Token delegates",
+    title: mark("Token delegates"),
     complete: true,
     findings: tokenFindings,
     summary: tokenFindings.length
-      ? `Checked ${plural(accounts.length, "token account")}.`
-      : `No delegates or foreign authorities on ${plural(accounts.length, "token account")}.`,
+      ? t("Checked {count}.", { count: tokenAccounts })
+      : t("No delegates or foreign authorities on {count}.", {
+          count: tokenAccounts,
+        }),
   }
 
   o.onProgress?.(2)
@@ -703,12 +845,16 @@ export async function scanSolana(
       { encoding: "jsonParsed", maxSupportedTransactionVersion: 0 },
     ]).catch(() => null)
   )
-  const moves = txs.flatMap((t) => (t ? solanaMoves(t) : []))
+  const moves = txs.flatMap((tx) => (tx ? solanaMoves(tx) : []))
   const poison = poisonSection(
     moves,
     address,
-    `the last ${plural(sigs.length, "transaction")}`,
-    txs.every((t) => t !== null)
+    count(
+      sigs.length,
+      mark("the last {n} transaction"),
+      mark("the last {n} transactions")
+    ),
+    txs.every((tx) => tx !== null)
   )
 
   const sections = [ownerSection, tokenSection, poison.section]
@@ -767,8 +913,8 @@ const BTC_TYPE = (a: string) =>
     : a.startsWith("bc1q")
       ? "Native SegWit (bc1q)"
       : a.startsWith("3")
-        ? "Script hash (3…), often a multisig or wrapped SegWit"
-        : "Legacy (1…): works, but pays the highest fees"
+        ? t("Script hash (3…), often a multisig or wrapped SegWit")
+        : t("Legacy (1…): works, but pays the highest fees")
 
 export async function scanBitcoin(
   address: string,
@@ -791,18 +937,23 @@ export async function scanBitcoin(
       ? [
           {
             severity: "low",
-            title: "Address reused",
-            amount: `${funded}× received`,
-            note: "Every payment to the same address can be linked to you. Most wallets give a fresh receive address each time; use it.",
+            ...titled(mark("Address reused")),
+            amount: t("{n}× received", { n: funded }),
+            note: t(
+              "Every payment to the same address can be linked to you. Most wallets give a fresh receive address each time; use it."
+            ),
             points: funded > 20 ? 5 : 2,
           },
         ]
       : []
   const typeSection: ChainSection = {
-    title: "Address & reuse",
+    title: mark("Address & reuse"),
     complete: !!a,
     findings: reuse,
-    summary: `${BTC_TYPE(address)}. ${plural(txCount, "transaction")} on record.`,
+    summary: t("{type}. {count} on record.", {
+      type: BTC_TYPE(address),
+      count: count(txCount, mark("{n} transaction"), mark("{n} transactions")),
+    }),
   }
 
   o.onProgress?.(1)
@@ -818,25 +969,37 @@ export async function scanBitcoin(
     utxoComplete = false // mempool.space refuses addresses with very many outputs
   }
   const dust = utxos.filter((u) => u.value <= DUST)
+  const unspent = count(
+    utxos.length,
+    mark("{n} unspent output"),
+    mark("{n} unspent outputs")
+  )
   const dustSection: ChainSection = {
-    title: "Dust",
+    title: mark("Dust"),
     complete: utxoComplete,
     findings: dust.length
       ? [
           {
             severity: "medium",
-            title: `${plural(dust.length, "dust output")}`,
+            ...titled(
+              dust.length === 1
+                ? mark("{n} dust output")
+                : mark("{n} dust outputs"),
+              { n: dust.length }
+            ),
             amount: `${dust.reduce((s, u) => s + u.value, 0)} sats`,
-            note: "Tiny outputs (≤1,000 sats) are sent so that spending them together with your other coins links your addresses. Freeze them with coin control instead of spending them.",
+            note: t(
+              "Tiny outputs (≤1,000 sats) are sent so that spending them together with your other coins links your addresses. Freeze them with coin control instead of spending them."
+            ),
           },
         ]
       : [],
     summary: utxoComplete
-      ? `${plural(utxos.length, "unspent output")}, none of them dust-sized.`
-      : "Too many unspent outputs to list from the public node.",
+      ? t("{count}, none of them dust-sized.", { count: unspent })
+      : t("Too many unspent outputs to list from the public node."),
   }
   if (dust.length)
-    dustSection.summary = `${plural(utxos.length, "unspent output")} checked.`
+    dustSection.summary = t("{count} checked.", { count: unspent })
 
   o.onProgress?.(2)
   const txs =
@@ -844,7 +1007,11 @@ export async function scanBitcoin(
   const poison = poisonSection(
     bitcoinMoves(txs, address),
     address,
-    `the last ${plural(txs.length, "transaction")}`,
+    count(
+      txs.length,
+      mark("the last {n} transaction"),
+      mark("the last {n} transactions")
+    ),
     true
   )
 
@@ -898,7 +1065,7 @@ export async function scanStellar(
   if (acct) {
     const keys = acct.signers.map((s) => ({ address: s.key, weight: s.weight }))
     const j = judgeKeys(
-      "Signers",
+      mark("Signers"),
       address,
       acct.thresholds.high_threshold,
       keys
@@ -906,14 +1073,14 @@ export async function scanStellar(
     if (j) signerFindings.push(j)
   }
   const signerSection: ChainSection = {
-    title: "Signers",
+    title: mark("Signers"),
     complete: true,
     findings: signerFindings,
     summary: !acct
-      ? "Account not funded on Stellar yet: nothing to take over."
+      ? t("Account not funded on Stellar yet: nothing to take over.")
       : signerFindings.length
         ? ""
-        : "Only this account's own key can sign for it.",
+        : t("Only this account's own key can sign for it."),
   }
 
   o.onProgress?.(1)
@@ -927,19 +1094,28 @@ export async function scanStellar(
   const trust =
     acct?.balances.filter((b) => b.asset_type !== "native").length ?? 0
   const assetSection: ChainSection = {
-    title: "Assets & claims",
+    title: mark("Assets & claims"),
     complete: true,
     findings: pending
       ? [
           {
             severity: "low",
-            title: `${plural(pending, "unclaimed airdrop")}`,
-            note: "Unsolicited claimable balances are a common scam lure. Don't claim assets you don't know, and never follow links in their memos.",
+            ...titled(
+              pending === 1
+                ? mark("{n} unclaimed airdrop")
+                : mark("{n} unclaimed airdrops"),
+              { n: pending }
+            ),
+            note: t(
+              "Unsolicited claimable balances are a common scam lure. Don't claim assets you don't know, and never follow links in their memos."
+            ),
             points: 2,
           },
         ]
       : [],
-    summary: `${plural(trust, "trustline")} besides XLM.`,
+    summary: t("{count} besides XLM.", {
+      count: count(trust, mark("{n} trustline"), mark("{n} trustlines")),
+    }),
   }
 
   o.onProgress?.(2)
@@ -969,7 +1145,11 @@ export async function scanStellar(
   const poison = poisonSection(
     moves,
     address,
-    `the last ${plural(moves.length, "payment")}`,
+    count(
+      moves.length,
+      mark("the last {n} payment"),
+      mark("the last {n} payments")
+    ),
     true
   )
 
@@ -1021,17 +1201,28 @@ export function chainScore(r: ChainReport): Score {
   if (notes > 5)
     items.push({
       delta: -Math.min(notes - 5, 5),
-      text: `${plural(notes, "low-risk note")}: clean up the ones you no longer need`,
+      text: t("{count}: clean up the ones you no longer need", {
+        count: count(
+          notes,
+          mark("{n} low-risk note"),
+          mark("{n} low-risk notes")
+        ),
+      }),
     })
   if (r.suspects.length)
     items.push({
       delta: -5,
-      text: `Targeted by address poisoning (${plural(r.suspects.length, "look-alike address")} in your history)`,
+      text: t(
+        r.suspects.length === 1
+          ? "Targeted by address poisoning ({n} look-alike address in your history)"
+          : "Targeted by address poisoning ({n} look-alike addresses in your history)",
+        { n: r.suspects.length }
+      ),
     })
   if (!r.complete)
     items.push({
       delta: 0,
-      text: "Part of the history could not be read: score is provisional",
+      text: t("Part of the history could not be read: score is provisional"),
     })
   const score = Math.max(0, 100 + items.reduce((s, i) => s + i.delta, 0))
   const grade =

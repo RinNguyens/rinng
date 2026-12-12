@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import type { ReactNode } from "react"
 import type { IChartApi, ISeriesApi, Logical } from "lightweight-charts"
 import { cn } from "@/lib/utils"
+import { mark, t } from "@/lib/i18n"
 
 export type Candle = {
   time: number
@@ -46,18 +47,18 @@ const fmt = (v: number) =>
 function makeAxis(times: Array<number>) {
   const n = times.length
   const step = n > 1 ? times[n - 1] - times[n - 2] : 60
-  const toLogical = (t: number) => {
+  const toLogical = (at: number) => {
     if (n === 0) return 0
-    if (t <= times[0]) return (t - times[0]) / step
-    if (t >= times[n - 1]) return n - 1 + (t - times[n - 1]) / step
+    if (at <= times[0]) return (at - times[0]) / step
+    if (at >= times[n - 1]) return n - 1 + (at - times[n - 1]) / step
     let lo = 0
     let hi = n - 1
     while (hi - lo > 1) {
       const m = (lo + hi) >> 1
-      if (times[m] <= t) lo = m
+      if (times[m] <= at) lo = m
       else hi = m
     }
-    return lo + (t - times[lo]) / (times[hi] - times[lo] || 1)
+    return lo + (at - times[lo]) / (times[hi] - times[lo] || 1)
   }
   const toTime = (l: number) => {
     if (n === 0) return 0
@@ -173,15 +174,15 @@ const ICONS: Record<Tool | "magnet" | "erase" | "auto", ReactNode> = {
   ),
 }
 const TOOLS: Array<[Tool, string]> = [
-  ["cursor", "Crosshair"],
-  ["trend", "Trend line"],
-  ["hline", "Horizontal line (price)"],
-  ["fib", "Fibonacci retracement"],
-  ["zone", "Zone"],
-  ["range", "Date & price range"],
-  ["ruler", "Ruler (measure)"],
-  ["text", "Text"],
-  ["brush", "Brush"],
+  ["cursor", mark("Crosshair")],
+  ["trend", mark("Trend line")],
+  ["hline", mark("Horizontal line (price)")],
+  ["fib", mark("Fibonacci retracement")],
+  ["zone", mark("Zone")],
+  ["range", mark("Date & price range")],
+  ["ruler", mark("Ruler (measure)")],
+  ["text", mark("Text")],
+  ["brush", mark("Brush")],
 ]
 
 /* ---------------------------------------------------------- component */
@@ -193,6 +194,7 @@ export function ChartTools({
   storageKey,
   autoFib,
   fibBars,
+  fibSwing,
 }: {
   chart: IChartApi
   series: ISeriesApi<"Candlestick">
@@ -201,6 +203,8 @@ export function ChartTools({
   autoFib?: boolean
   // auto Fibonacci over the last N candles only (default: the whole window)
   fibBars?: number
+  // auto Fibonacci leg chosen by the server (start may be older than the first candle)
+  fibSwing?: { a: Pt; b: Pt; down: boolean } | null
 }) {
   const times = useMemo(() => candles.map((c) => c.time), [candles])
   const axis = useMemo(() => makeAxis(times), [times])
@@ -253,8 +257,8 @@ export function ChartTools({
     })
   }, [chart, tool])
 
-  const x = (t: number) =>
-    chart.timeScale().logicalToCoordinate(axis.toLogical(t) as Logical) ?? -1e4
+  const x = (at: number) =>
+    chart.timeScale().logicalToCoordinate(axis.toLogical(at) as Logical) ?? -1e4
   const y = (p: number) => series.priceToCoordinate(p) ?? -1e4
 
   const toPt = (e: React.PointerEvent): Pt | null => {
@@ -265,13 +269,13 @@ export function ChartTools({
     const l = chart.timeScale().coordinateToLogical(px)
     const p = series.coordinateToPrice(py)
     if (l == null || p == null) return null
-    let t = axis.toTime(l)
+    let at = axis.toTime(l)
     let price: number = p
     if (magnet && times.length) {
       const i = Math.round(l)
       const c = candles[Math.min(candles.length - 1, Math.max(0, i))]
       if (i >= 0 && i < candles.length) {
-        t = c.time
+        at = c.time
         const opts = [c.open, c.high, c.low, c.close]
         const near = opts.reduce((b, v) =>
           Math.abs(y(v) - py) < Math.abs(y(b) - py) ? v : b
@@ -279,7 +283,7 @@ export function ChartTools({
         if (Math.abs(y(near) - py) < 30) price = near
       }
     }
-    return { t, p: price }
+    return { t: at, p: price }
   }
 
   const nextId = () => Date.now() + Math.random()
@@ -293,7 +297,7 @@ export function ChartTools({
       setDrawings((d) => [...d, { id: nextId(), kind: "hline", a: pt }])
       setTool("cursor")
     } else if (tool === "text") {
-      const text = window.prompt("Text")
+      const text = window.prompt(t("Text"))
       if (text) {
         setDrawings((d) => [...d, { id: nextId(), kind: "text", a: pt, text }])
       }
@@ -327,8 +331,8 @@ export function ChartTools({
   }
 
   const swing = useMemo(
-    () => majorSwing(fibBars ? candles.slice(-fibBars) : candles),
-    [candles, fibBars]
+    () => fibSwing ?? majorSwing(fibBars ? candles.slice(-fibBars) : candles),
+    [candles, fibBars, fibSwing]
   )
   const el = svg.current
   const W = el?.clientWidth ?? 0
@@ -456,39 +460,39 @@ export function ChartTools({
       </svg>
 
       <div className="absolute top-2 left-2 z-20 flex max-h-[calc(100%-1rem)] flex-col gap-0.5 overflow-y-auto rounded-lg border bg-background/85 p-1 shadow-sm backdrop-blur">
-        {TOOLS.map(([t, label]) => (
+        {TOOLS.map(([id, label]) => (
           <Btn
-            key={t}
-            label={label}
-            active={tool === t}
+            key={id}
+            label={t(label)}
+            active={tool === id}
             onClick={() => {
               setRuler(null)
-              setTool(t)
+              setTool(id)
             }}
           >
-            {ICONS[t]}
+            {ICONS[id]}
           </Btn>
         ))}
         <div className="my-0.5 h-px bg-border" />
         <Btn
-          label="Auto Fibonacci (major swing, 0.618)"
+          label={t("Auto Fibonacci (major swing, 0.618)")}
           active={showAuto}
           onClick={() => setShowAuto((v) => !v)}
         >
           {ICONS.auto}
         </Btn>
         <Btn
-          label={magnet ? "Magnet on (snap to OHLC)" : "Magnet off"}
+          label={magnet ? t("Magnet on (snap to OHLC)") : t("Magnet off")}
           active={magnet}
           onClick={() => setMagnet((v) => !v)}
         >
           {ICONS.magnet}
         </Btn>
         <Btn
-          label="Remove all drawings"
+          label={t("Remove all drawings")}
           onClick={() => {
             setRuler(null)
-            if (drawings.length && window.confirm("Remove all drawings?"))
+            if (drawings.length && window.confirm(t("Remove all drawings?")))
               setDrawings([])
           }}
         >
@@ -632,7 +636,7 @@ function Fib({
       })}
       {auto ? (
         <Tag x={Math.max(x0, 44) + 4} y={y(at(1)) - 14} color="#94a3b8">
-          Auto Fib · major swing
+          {t("Auto Fib · major swing")}
         </Tag>
       ) : null}
     </g>
@@ -681,7 +685,8 @@ function Measure({
         anchor="start"
       >
         {pct >= 0 ? "+" : ""}
-        {pct.toFixed(2)}% · {fmt(b.p - a.p)} · {bars} bars · {span}
+        {pct.toFixed(2)}% · {fmt(b.p - a.p)} · {t("{n} bars", { n: bars })} ·{" "}
+        {span}
       </Tag>
     </g>
   )

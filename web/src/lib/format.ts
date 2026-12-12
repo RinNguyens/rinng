@@ -1,3 +1,5 @@
+import { t } from "@/lib/i18n"
+
 export const num = (v: number, d = 0) =>
   v.toLocaleString("en-US", {
     minimumFractionDigits: d,
@@ -19,8 +21,8 @@ export const tone = (v: number | null | undefined) =>
 /** `tSeconds` is unix seconds, like the API. */
 export function ago(tSeconds: number, nowMs = Date.now()) {
   const s = Math.max(0, Math.round(nowMs / 1000 - tSeconds))
-  if (s < 60) return `${s}s ago`
-  if (s < 3600) return `${Math.round(s / 60)}m ago`
-  if (s < 86400) return `${Math.round(s / 3600)}h ago`
-  return `${Math.round(s / 86400)}d ago`
+  if (s < 60) return t("{n}s ago", { n: s })
+  if (s < 3600) return t("{n}m ago", { n: Math.round(s / 60) })
+  if (s < 86400) return t("{n}h ago", { n: Math.round(s / 3600) })
+  return t("{n}d ago", { n: Math.round(s / 86400) })
 }

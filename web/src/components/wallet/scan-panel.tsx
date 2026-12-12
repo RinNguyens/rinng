@@ -16,9 +16,10 @@ import { RevokePlan } from "@/components/wallet/revoke-plan"
 import { GRADE_TEXT, ScoreCard } from "@/components/wallet/score-card"
 import { EVM_ALL, combine, doneOutcomes, recordScan, rowsOf, useReduced, useScan, walletStore } from "@/components/wallet/use-scan"
 import type { Row } from "@/components/wallet/use-scan"
+import { mark, t } from "@/lib/i18n"
 
-const HINT = "0x… address (ENS names are not resolved yet)"
-const UNSUPPORTED = "Not a wallet address rinng can read. Paste a 0x…, T…, Solana, bc1/1/3… or G… address."
+const HINT = mark("0x… address (ENS names are not resolved yet)")
+const UNSUPPORTED = mark("Not a wallet address rinng can read. Paste a 0x…, T…, Solana, bc1/1/3… or G… address.")
 const GRADE_CHIP = "rounded px-1.5 font-heading text-xs"
 
 const shortSp = (a: string) => (a.length > 16 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a)
@@ -56,7 +57,7 @@ export function ScanPanel({
   const w = s.wallet
   const running = s.phase === "running"
   const detected = detectAddress(input)
-  const fieldError = touched && input.trim() && !detected.ok ? (detected.family ? detected.reason : UNSUPPORTED) : null
+  const fieldError = touched && input.trim() && !detected.ok ? (detected.family ? detected.reason : t(UNSUPPORTED)) : null
   const evmOnly = !input.trim() || detected.family === "evm"
 
   const outs = useMemo(() => doneOutcomes(s.rows), [s.rows])
@@ -121,7 +122,7 @@ export function ScanPanel({
   }, [wantWallet, w.address])
 
   const items = [
-    ...(evmOnly ? [{ value: EVM_ALL, label: "All EVM", icon: <NetworkIcon id="eth" size={16} /> }] : []),
+    ...(evmOnly ? [{ value: EVM_ALL, label: t("All EVM"), icon: <NetworkIcon id="eth" size={16} /> }] : []),
     ...NETWORKS.map((n) => ({ value: n.key, label: n.name, icon: <NetworkIcon id={n.key} size={16} /> })),
   ]
 
@@ -135,15 +136,22 @@ export function ScanPanel({
       : chainVerdicts(routeOut.report!, routeOut.score)
     : plan.map((_, i) => (!running ? "idle" : i === 0 ? "ok" : i < s.reached ? "done" : i === s.reached ? "active" : "idle"))
   const sel = Math.min(picked ?? (running ? s.reached : plan.length - 1), plan.length - 1)
-  const steps = plan.map((p, i) => ({ title: p.title, body: p.body, status: statuses[i] }))
+  const steps = plan.map((p, i) => ({ title: t(p.title), body: t(p.body), status: statuses[i] }))
   const highCount = rows.filter((r) => r.severity === "high").length + (report?.sections.flatMap((x) => x.findings).filter((f) => f.severity === "high").length ?? 0)
   const announce =
     s.phase === "running"
       ? s.step
-        ? `Checking ${s.step}`
+        ? t("Checking {step}", { step: t(s.step) })
         : ""
       : s.phase === "done" && score
-        ? `Scan complete: grade ${score.grade}, ${highCount} high-risk finding${highCount === 1 ? "" : "s"}, ${pricesFailed ? "dollar amounts unknown" : `${Math.round(score.usdAtRisk).toLocaleString("en-US")} dollars at risk`}${partial ? ", partial scan" : ""}`
+        ? [
+            t("Scan complete: grade {grade}", { grade: score.grade }),
+            highCount === 1 ? t("{n} high-risk finding", { n: highCount }) : t("{n} high-risk findings", { n: highCount }),
+            pricesFailed
+              ? t("dollar amounts unknown")
+              : t("{n} dollars at risk", { n: Math.round(score.usdAtRisk).toLocaleString("en-US") }),
+            ...(partial ? [t("partial scan")] : []),
+          ].join(", ")
         : ""
   const live = s.phase === "done" ? liveFps(rows, partial) : null
   const planRows = verify ?? rows
@@ -161,10 +169,10 @@ export function ScanPanel({
               {r.status === "error" && (
                 <>
                   <span className="text-xs text-sev-high">
-                    Could not read {name} ({r.error})
+                    {t("Could not read {name} ({error})", { name, error: r.error ?? "" })}
                   </span>
                   <Button size="xs" variant="outline" disabled={running} onClick={() => void s.retry(r.net)}>
-                    Retry
+                    {t("Retry")}
                   </Button>
                 </>
               )}
@@ -189,15 +197,15 @@ export function ScanPanel({
               }}
               onBlur={() => input.trim() && setTouched(true)}
               placeholder="0x…, T…, bc1…, G…, Solana…"
-              aria-label="Wallet address"
+              aria-label={t("Wallet address")}
               aria-invalid={!!fieldError}
               spellCheck={false}
               autoComplete="off"
               className="font-mono"
             />
-            {fieldError ? <p className="mt-1 text-xs text-destructive">{fieldError}</p> : <p className="mt-1 text-xs text-muted-foreground">{HINT}</p>}
+            {fieldError ? <p className="mt-1 text-xs text-destructive">{fieldError}</p> : <p className="mt-1 text-xs text-muted-foreground">{t(HINT)}</p>}
           </div>
-          <Pick items={items} value={netKey} onChange={setNetKey} label="Network" className="h-9" />
+          <Pick items={items} value={netKey} onChange={setNetKey} label={t("Network")} className="h-9" />
           {w.installed && (
             <Button
               type="button"
@@ -206,16 +214,16 @@ export function ScanPanel({
               onClick={() => (w.address ? fill(w.address) : (setWantWallet(true), w.connect()))}
             >
               <HugeiconsIcon icon={Wallet01Icon} />
-              Use my wallet
+              {t("Use my wallet")}
             </Button>
           )}
           <Button type="submit" disabled={running || !input.trim()}>
             <HugeiconsIcon icon={running ? Loading03Icon : Search01Icon} className={running ? "animate-spin motion-reduce:animate-none" : ""} />
-            {running ? "Scanning…" : "Scan"}
+            {running ? t("Scanning…") : t("Scan")}
           </Button>
           {running && (
             <button type="button" onClick={s.cancel} className="h-9 text-xs underline underline-offset-4">
-              Cancel
+              {t("Cancel")}
             </button>
           )}
         </div>
@@ -226,9 +234,9 @@ export function ScanPanel({
       </p>
       {s.switched && (
         <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-sev-medium p-3 text-sm">
-          Your wallet switched account. Scan the new one?
+          {t("Your wallet switched account. Scan the new one?")}
           <Button size="sm" onClick={() => w.address && (fill(w.address), go(w.address, networkFor("evm", netKey)))}>
-            Scan the new one
+            {t("Scan the new one")}
           </Button>
         </div>
       )}
@@ -239,13 +247,13 @@ export function ScanPanel({
       )}
       {s.phase === "error" && all && s.rows.length > 0 && netList}
       {saved && s.phase === "idle" && (
-        <section aria-label="Since the last scan" className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-4 text-sm">
-          <h3 className="font-heading">Since the last scan</h3>
-          {saved.newHigh.length + saved.newOther.length + saved.removed.length === 0 && <p className="text-muted-foreground">Nothing changed.</p>}
+        <section aria-label={t("Since the last scan")} className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-4 text-sm">
+          <h3 className="font-heading">{t("Since the last scan")}</h3>
+          {saved.newHigh.length + saved.newOther.length + saved.removed.length === 0 && <p className="text-muted-foreground">{t("Nothing changed.")}</p>}
           {[
-            ["New HIGH", saved.newHigh, "text-sev-high"],
-            ["New", saved.newOther, "text-muted-foreground"],
-            ["Gone", saved.removed, "text-pass"],
+            [t("New HIGH"), saved.newHigh, "text-sev-high"],
+            [t("New"), saved.newOther, "text-muted-foreground"],
+            [t("Gone"), saved.removed, "text-pass"],
           ].map(([title, fps, cls]) =>
             (fps as Array<string>).length ? (
               <div key={title as string}>
@@ -258,7 +266,7 @@ export function ScanPanel({
               </div>
             ) : null
           )}
-          <p className="text-xs text-muted-foreground">This is the saved result. Press Scan to read the wallet again.</p>
+          <p className="text-xs text-muted-foreground">{t("This is the saved result. Press Scan to read the wallet again.")}</p>
         </section>
       )}
 
@@ -271,13 +279,13 @@ export function ScanPanel({
             <ol className="sr-only">
               {plan.map((p, i) => (
                 <li key={p.title}>
-                  {p.title}: {STATUS_WORD[statuses[i]]}
+                  {t(p.title)}: {t(STATUS_WORD[statuses[i]])}
                 </li>
               ))}
             </ol>
             <div className="xl:hidden">
               <p className="text-xs text-muted-foreground">
-                Step {sel + 1}/{plan.length} · {plan[sel].title}
+                {t("Step {n}/{total} · {title}", { n: sel + 1, total: plan.length, title: t(plan[sel].title) })}
               </p>
               <div className="mt-1 h-1 rounded bg-muted">
                 <div className="h-full rounded bg-progress transition-[width]" style={{ width: `${((running ? s.reached : plan.length) / plan.length) * 100}%` }} />
@@ -287,9 +295,9 @@ export function ScanPanel({
 
           <div className="flex min-w-0 flex-col gap-4">
             {all && netList}
-            {score && <ScoreCard score={score} reduced={reduced} title={all ? "Combined score" : undefined} pricesFailed={pricesFailed} />}
+            {score && <ScoreCard score={score} reduced={reduced} title={all ? t("Combined score") : undefined} pricesFailed={pricesFailed} />}
             {s.phase === "done" && score && !partial && rows.length === 0 && !report?.sections.some((x) => x.findings.length) && (
-              <p className="text-sm text-muted-foreground">Nothing can move this wallet&apos;s tokens right now.</p>
+              <p className="text-sm text-muted-foreground">{t("Nothing can move this wallet's tokens right now.")}</p>
             )}
             {rows.length > 0 && (
               <FindingsTable
@@ -301,7 +309,7 @@ export function ScanPanel({
             )}
             {report && <ChainSections report={report} />}
             {verify && partial && s.phase === "done" && (
-              <p className="text-sm text-muted-foreground">Some networks could not be fully read, so nothing can be marked Verified.</p>
+              <p className="text-sm text-muted-foreground">{t("Some networks could not be fully read, so nothing can be marked Verified.")}</p>
             )}
             {(s.phase === "done" || verify) && (
               <RevokePlan

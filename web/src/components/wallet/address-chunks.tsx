@@ -1,4 +1,5 @@
 import { chunks, diffMarks } from "@/lib/send-check"
+import { t } from "@/lib/i18n"
 
 function Line({ address, marks }: { address: string; marks?: ReadonlySet<number> }) {
   let i = 0
@@ -32,7 +33,7 @@ export function AddressChunks({ address, compare }: { address: string; compare?:
       role="group"
       aria-label={
         compare
-          ? `${address.replace(/\s/g, "")}, differs from the address you used before`
+          ? t("{address}, differs from the address you used before", { address: address.replace(/\s/g, "") })
           : address.replace(/\s/g, "")
       }
     >

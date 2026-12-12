@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input"
 import { closeTarget, tabKey } from "@/lib/workspaces"
 import type { Workspace } from "@/lib/workspaces"
 import { cn } from "@/lib/utils"
+import { t } from "@/lib/i18n"
 
 export function WorkspaceTabs({
   workspaces,
@@ -59,13 +60,19 @@ export function WorkspaceTabs({
       ?.scrollIntoView({ block: "nearest", inline: "nearest" })
   }, [activeId])
 
+  // Default tab names are stored in English and shown translated; a custom name has no
+  // dictionary entry, so t() leaves it as typed.
+  const shown = (w: Workspace) => t(w.name)
+
   const startEdit = (w: Workspace) => {
-    setDraft(w.name)
+    setDraft(shown(w))
     setEditing(w.id)
   }
 
   const finishEdit = (id: string, save: boolean, refocus = true) => {
-    if (save) onRename(id, draft)
+    const w = workspaces.find((x) => x.id === id)
+    // An unchanged draft keeps the stored (untranslated) name.
+    if (save && !(w && draft === shown(w))) onRename(id, draft)
     setEditing(null)
     if (refocus) requestAnimationFrame(() => tabRefs.current.get(id)?.focus())
   }
@@ -101,7 +108,7 @@ export function WorkspaceTabs({
     <div className="flex min-w-0 items-center gap-1">
       <div
         role="tablist"
-        aria-label="Workspaces"
+        aria-label={t("Workspaces")}
         className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {workspaces.map((w) => {
@@ -117,7 +124,7 @@ export function WorkspaceTabs({
               {editing === w.id ? (
                 <Input
                   autoFocus
-                  aria-label="Tab name"
+                  aria-label={t("Tab name")}
                   className="h-7 w-40"
                   maxLength={32}
                   value={draft}
@@ -155,13 +162,13 @@ export function WorkspaceTabs({
                       isActive ? "text-foreground" : "text-muted-foreground"
                     )}
                   >
-                    {w.name}
+                    {shown(w)}
                   </button>
                   {single ? null : (
                     <button
                       type="button"
                       tabIndex={-1}
-                      aria-label={`Close tab ${w.name}`}
+                      aria-label={t("Close tab {name}", { name: shown(w) })}
                       onClick={() => close(w.id)}
                       className={cn(
                         "absolute right-1 grid size-4 place-items-center rounded-full text-muted-foreground hover:bg-foreground/10 hover:text-foreground",
@@ -183,7 +190,7 @@ export function WorkspaceTabs({
       <Button
         variant="ghost"
         size="icon-xs"
-        aria-label="Add chart tab"
+        aria-label={t("Add chart tab")}
         onClick={onAdd}
       >
         <HugeiconsIcon icon={Add01Icon} />
@@ -195,7 +202,7 @@ export function WorkspaceTabs({
             <Button
               variant="ghost"
               size="icon-xs"
-              aria-label="Tab actions"
+              aria-label={t("Tab actions")}
             />
           }
         >
@@ -203,20 +210,20 @@ export function WorkspaceTabs({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-auto">
           <DropdownMenuItem onClick={() => active && startEdit(active)}>
-            Rename
+            {t("Rename")}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => onDuplicate(activeId)}>
-            Duplicate
+            {t("Duplicate")}
           </DropdownMenuItem>
           <DropdownMenuItem disabled={single} onClick={() => close(activeId)}>
-            Close
+            {t("Close")}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem
             variant="destructive"
             onClick={() => setConfirmReset(true)}
           >
-            Restore default tabs…
+            {t("Restore default tabs…")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -225,14 +232,19 @@ export function WorkspaceTabs({
         <DialogContent showCloseButton={false}>
           <DialogHeader>
             <DialogTitle>
-              Restore the 4 default tabs? Your {workspaces.length}{" "}
-              {workspaces.length === 1 ? "tab" : "tabs"} will be replaced.
+              {workspaces.length === 1
+                ? t("Restore the 4 default tabs? Your {n} tab will be replaced.", {
+                    n: workspaces.length,
+                  })
+                : t("Restore the 4 default tabs? Your {n} tabs will be replaced.", {
+                    n: workspaces.length,
+                  })}
             </DialogTitle>
-            <DialogDescription>This cannot be undone.</DialogDescription>
+            <DialogDescription>{t("This cannot be undone.")}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirmReset(false)}>
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button
               variant="destructive"
@@ -241,7 +253,7 @@ export function WorkspaceTabs({
                 onReset()
               }}
             >
-              Restore
+              {t("Restore")}
             </Button>
           </DialogFooter>
         </DialogContent>

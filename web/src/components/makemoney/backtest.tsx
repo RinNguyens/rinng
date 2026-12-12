@@ -5,6 +5,7 @@ import { num, pct, price, tone } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { postJson } from "@/lib/http"
 import { TpStudy } from "@/components/makemoney/tp-study"
+import { t } from "@/lib/i18n"
 
 // Strategy rules and a realistic $-account backtest (backend: src/rinng/makemoney_backtest.py).
 
@@ -78,8 +79,8 @@ type Result = {
 }
 type State = { running: boolean; error: string | null; result: Result | null }
 
-const date = (t: number) =>
-  new Date(t * 1000).toLocaleDateString(undefined, {
+const date = (sec: number) =>
+  new Date(sec * 1000).toLocaleDateString(undefined, {
     month: "2-digit",
     day: "2-digit",
   })
@@ -128,7 +129,7 @@ export function Backtest({
   return (
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-center gap-2">
-        <CardTitle>Strategy & backtest</CardTitle>
+        <CardTitle>{t("Strategy & backtest")}</CardTitle>
         <div className="ml-auto flex items-center gap-1.5">
           {[30, 60, 120].map((d) => (
             <button
@@ -146,7 +147,7 @@ export function Backtest({
             </button>
           ))}
           <Button size="sm" onClick={run} disabled={st?.running}>
-            {st?.running ? "Running…" : "Run backtest"}
+            {st?.running ? t("Running…") : t("Run backtest")}
           </Button>
         </div>
       </CardHeader>
@@ -155,7 +156,7 @@ export function Backtest({
         <div className="grid gap-3 md:grid-cols-2">
           <div className="rounded-lg border p-3">
             <div className="mb-1.5 text-xs text-muted-foreground">
-              Rules (live and backtest use the same code)
+              {t("Rules (live and backtest use the same code)")}
             </div>
             <ol className="grid list-decimal gap-1 pl-4 text-sm">
               {rules.map((x) => (
@@ -165,24 +166,24 @@ export function Backtest({
           </div>
           <div className="grid content-start gap-1.5 rounded-lg border p-3 text-sm">
             <div className="text-xs text-muted-foreground">
-              Money per trade on the current account
+              {t("Money per trade on the current account")}
             </div>
-            <Row k="Equity">{usd(equity)}</Row>
-            <Row k={`Risk per trade (${riskPct}%)`}>
-              <span className="text-red-500">-{usd(risk)}</span> if the stop
-              fills (fees included)
+            <Row k={t("Equity")}>{usd(equity)}</Row>
+            <Row k={t("Risk per trade ({p}%)", { p: riskPct })}>
+              <span className="text-red-500">-{usd(risk)}</span>{" "}
+              {t("if the stop fills (fees included)")}
             </Row>
-            <Row k={`Win at TP2 (${tp2R}R)`}>
+            <Row k={t("Win at TP2 ({r}R)", { r: tp2R })}>
               <span className="text-emerald-500">+{usd(risk * tp2R)}</span>{" "}
-              before exit costs
+              {t("before exit costs")}
             </Row>
-            <Row k="Hit rate needed to break even">
-              ≈ {num(breakEven, 0)}% (more after fees)
+            <Row k={t("Hit rate needed to break even")}>
+              {t("≈ {p}% (more after fees)", { p: num(breakEven, 0) })}
             </Row>
             <p className="pt-1 text-xs text-muted-foreground">
-              Position size = risk ÷ (stop distance + slippage + both fees),
-              rounded down to the Binance step size and capped by margin at the
-              max leverage.
+              {t(
+                "Position size = risk ÷ (stop distance + slippage + both fees), rounded down to the Binance step size and capped by margin at the max leverage."
+              )}
             </p>
           </div>
         </div>
@@ -191,19 +192,22 @@ export function Backtest({
 
         {st?.error && (
           <p className="text-sm text-destructive">
-            Backtest failed: {st.error}
+            {t("Backtest failed: {error}", { error: st.error })}
           </p>
         )}
         {!r && !st?.running && (
           <p className="text-sm text-muted-foreground">
-            No backtest yet. Run one to replay the strategy on real Binance
-            history with a $ account, fees, slippage and funding.
+            {t(
+              "No backtest yet. Run one to replay the strategy on real Binance history with a $ account, fees, slippage and funding."
+            )}
           </p>
         )}
         {st?.running && (
           <p className="text-sm text-muted-foreground">
-            Downloading {days} days of 5m bars and funding, then replaying every
-            signal…
+            {t(
+              "Downloading {days} days of 5m bars and funding, then replaying every signal…",
+              { days }
+            )}
           </p>
         )}
 
@@ -224,55 +228,71 @@ export function Backtest({
                 {r.return_pct >= 0 ? "+" : ""}
                 {num(r.return_pct, 1)}%)
               </b>{" "}
-              over {num(r.days, 0)} days on{" "}
-              {r.symbols.map((s) => s.split("-")[0]).join(", ")} ·{" "}
-              {positiveWindows}/{r.windows.length} periods profitable ·{" "}
+              {t("over {days} days on {coins} · {pos}/{n} periods profitable", {
+                days: num(r.days, 0),
+                coins: r.symbols.map((s) => s.split("-")[0]).join(", "),
+                pos: positiveWindows,
+                n: r.windows.length,
+              })}
+              {" · "}
               {r.net_pnl > 0 && positiveWindows === r.windows.length
-                ? "consistent edge in this sample"
+                ? t("consistent edge in this sample")
                 : r.net_pnl > 0
-                  ? "profitable overall but not in every period: treat with caution"
-                  : "no edge after costs in this sample"}
+                  ? t(
+                      "profitable overall but not in every period: treat with caution"
+                    )
+                  : t("no edge after costs in this sample")}
               <span className="block text-xs text-muted-foreground">
-                Ran {new Date(r.ran_at * 1000).toLocaleString()} · risk{" "}
-                {r.account.risk_pct}% · max {r.account.leverage}x ·{" "}
-                {r.account.max_positions} positions · taker{" "}
-                {num(r.account.taker_fee * 100, 3)}% · slippage{" "}
-                {num(r.account.slippage * 10000, 1)} bps
+                {t(
+                  "Ran {time} · risk {risk}% · max {lev}x · {pos} positions · taker {fee}% · slippage {slip} bps",
+                  {
+                    time: new Date(r.ran_at * 1000).toLocaleString(),
+                    risk: r.account.risk_pct,
+                    lev: r.account.leverage,
+                    pos: r.account.max_positions,
+                    fee: num(r.account.taker_fee * 100, 3),
+                    slip: num(r.account.slippage * 10000, 1),
+                  }
+                )}
               </span>
             </div>
 
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
-              <Kpi k="Net PnL" v={usd(r.net_pnl)} t={r.net_pnl} />
-              <Kpi k="Trades" v={String(r.trades)} />
+              <Kpi k={t("Net PnL")} v={usd(r.net_pnl)} t={r.net_pnl} />
+              <Kpi k={t("Trades")} v={String(r.trades)} />
               <Kpi
-                k="Win rate"
+                k={t("Win rate")}
                 v={r.win_rate == null ? "–" : `${num(r.win_rate, 1)}%`}
-                sub={r.tp1_rate ? `TP1 hit ${num(r.tp1_rate, 0)}%` : undefined}
+                sub={
+                  r.tp1_rate
+                    ? t("TP1 hit {p}%", { p: num(r.tp1_rate, 0) })
+                    : undefined
+                }
               />
               <Kpi
-                k="Profit factor"
+                k={t("Profit factor")}
                 v={r.profit_factor == null ? "–" : num(r.profit_factor, 2)}
                 t={r.profit_factor == null ? null : r.profit_factor - 1}
               />
               <Kpi
-                k="Avg win / loss"
+                k={t("Avg win / loss")}
                 v={`${usd(r.avg_win)} / ${usd(r.avg_loss)}`}
               />
               <Kpi
-                k="Expectancy"
-                v={`${usd(r.expectancy)}/trade`}
+                k={t("Expectancy")}
+                v={t("{amount}/trade", { amount: usd(r.expectancy) })}
                 t={r.expectancy}
                 sub={r.avg_r == null ? undefined : `${num(r.avg_r, 2)}R`}
               />
               <Kpi
-                k="Max drawdown"
+                k={t("Max drawdown")}
                 v={`${num(r.max_drawdown_pct, 1)}%`}
-                sub={`worst streak ${r.worst_losing_streak}`}
+                sub={t("worst streak {n}", { n: r.worst_losing_streak })}
               />
               <Kpi
-                k="Costs"
+                k={t("Costs")}
                 v={usd(-r.fees)}
-                sub={`funding ${usd(r.funding)}`}
+                sub={t("funding {amount}", { amount: usd(r.funding) })}
               />
             </div>
 
@@ -281,17 +301,17 @@ export function Backtest({
             <div className="grid gap-3 lg:grid-cols-2">
               <div>
                 <div className="mb-1 text-xs text-muted-foreground">
-                  Stability: the same rules in each period
+                  {t("Stability: the same rules in each period")}
                 </div>
                 <table className="w-full text-sm whitespace-nowrap [&_td]:px-1.5 [&_td]:py-1 [&_th]:px-1.5 [&_th]:font-normal">
                   <thead className="text-left text-xs text-muted-foreground">
                     <tr>
-                      <th>Period</th>
-                      <th className="text-right">Trades</th>
-                      <th className="text-right">Win</th>
+                      <th>{t("Period")}</th>
+                      <th className="text-right">{t("Trades")}</th>
+                      <th className="text-right">{t("Win")}</th>
                       <th className="text-right">PF</th>
                       <th className="text-right">Max DD</th>
-                      <th className="text-right">Return</th>
+                      <th className="text-right">{t("Return")}</th>
                     </tr>
                   </thead>
                   <tbody className="font-mono tabular-nums">
@@ -321,48 +341,57 @@ export function Backtest({
                 </table>
               </div>
               <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-3">
-                <Breakdown title="By exit" g={r.by.exit_reason} />
-                <Breakdown title="By side" g={r.by.side} />
-                <Breakdown title="By coin" g={r.by.symbol} short />
+                <Breakdown title={t("By exit")} g={r.by.exit_reason} />
+                <Breakdown title={t("By side")} g={r.by.side} />
+                <Breakdown title={t("By coin")} g={r.by.symbol} short />
               </div>
             </div>
 
             <div>
               <div className="mb-1 text-xs text-muted-foreground">
-                Last {Math.min(40, r.trades_list.length)} simulated trades
+                {t("Last {n} simulated trades", {
+                  n: Math.min(40, r.trades_list.length),
+                })}
                 {r.skipped.max_positions +
                   r.skipped.busy +
                   r.skipped.too_small >
                   0 &&
-                  ` · signals skipped: ${r.skipped.max_positions} max positions, ${r.skipped.busy} coin busy, ${r.skipped.too_small} below Binance minimum`}
+                  ` · ${t(
+                    "signals skipped: {max} max positions, {busy} coin busy, {small} below Binance minimum",
+                    {
+                      max: r.skipped.max_positions,
+                      busy: r.skipped.busy,
+                      small: r.skipped.too_small,
+                    }
+                  )}`}
               </div>
               <div className="max-h-72 overflow-auto">
                 <table className="w-full min-w-[760px] text-sm whitespace-nowrap [&_td]:px-1.5 [&_td]:py-1 [&_th]:px-1.5 [&_th]:font-normal">
                   <thead className="sticky top-0 bg-card text-left text-xs text-muted-foreground">
                     <tr>
-                      <th>Opened</th>
-                      <th>Coin</th>
-                      <th>Side</th>
-                      <th className="text-right">Entry</th>
-                      <th className="text-right">Exit</th>
-                      <th className="text-right">Gross</th>
-                      <th className="text-right">Fees</th>
-                      <th className="text-right">Net</th>
+                      <th>{t("Opened")}</th>
+                      <th>{t("Coin")}</th>
+                      <th>{t("Side")}</th>
+                      <th className="text-right">{t("Entry")}</th>
+                      <th className="text-right">{t("Exit")}</th>
+                      <th className="text-right">{t("Gross")}</th>
+                      <th className="text-right">{t("Fees")}</th>
+                      <th className="text-right">{t("Net")}</th>
                       <th className="text-right">R</th>
-                      <th>Exit</th>
+                      <th>{t("Exit")}</th>
                     </tr>
                   </thead>
                   <tbody className="font-mono tabular-nums">
                     {[...r.trades_list]
                       .reverse()
                       .slice(0, 40)
-                      .map((t) => (
+                      .map((x) => (
                         <tr
-                          key={`${t.symbol}-${t.opened}`}
+                          key={`${x.symbol}-${x.opened}`}
                           className="border-t"
                         >
                           <td className="text-xs">
-                            {new Date(t.opened * 1000).toLocaleString(
+                            {new Date(x.opened * 1000).toLocaleString(
                               undefined,
                               {
                                 month: "2-digit",
@@ -374,41 +403,41 @@ export function Backtest({
                             )}
                           </td>
                           <td className="font-sans">
-                            {t.symbol.split("-")[0]}
+                            {x.symbol.split("-")[0]}
                           </td>
                           <td
                             className={
-                              t.side === "long"
+                              x.side === "long"
                                 ? "text-emerald-500"
                                 : "text-red-500"
                             }
                           >
-                            {t.side.toUpperCase()}
+                            {x.side.toUpperCase()}
                           </td>
-                          <td className="text-right">{price(t.entry)}</td>
-                          <td className="text-right">{price(t.exit)}</td>
-                          <td className={cn("text-right", tone(t.gross))}>
-                            {num(t.gross, 2)}
+                          <td className="text-right">{price(x.entry)}</td>
+                          <td className="text-right">{price(x.exit)}</td>
+                          <td className={cn("text-right", tone(x.gross))}>
+                            {num(x.gross, 2)}
                           </td>
                           <td className="text-right text-muted-foreground">
-                            -{num(t.fees, 2)}
+                            -{num(x.fees, 2)}
                           </td>
                           <td
                             className={cn(
                               "text-right font-semibold",
-                              tone(t.pnl)
+                              tone(x.pnl)
                             )}
                           >
-                            {t.pnl >= 0 ? "+" : ""}
-                            {num(t.pnl, 2)}
+                            {x.pnl >= 0 ? "+" : ""}
+                            {num(x.pnl, 2)}
                           </td>
-                          <td className={cn("text-right", tone(t.r))}>
-                            {num(t.r, 2)}
+                          <td className={cn("text-right", tone(x.r))}>
+                            {num(x.r, 2)}
                           </td>
                           <td className="font-sans text-xs">
-                            {t.exit_reason}
-                            {t.tp1 && t.exit_reason !== "tp1"
-                              ? " (after TP1)"
+                            {x.exit_reason}
+                            {x.tp1 && x.exit_reason !== "tp1"
+                              ? ` (${t("after TP1")})`
                               : ""}
                           </td>
                         </tr>
@@ -436,7 +465,7 @@ function Row({ k, children }: { k: string; children: React.ReactNode }) {
 function Kpi({
   k,
   v,
-  t,
+  t: dir,
   sub,
 }: {
   k: string
@@ -448,7 +477,10 @@ function Kpi({
     <div className="rounded-lg border px-2.5 py-2">
       <div className="text-xs text-muted-foreground">{k}</div>
       <div
-        className={cn("font-mono text-sm tabular-nums", t != null && tone(t))}
+        className={cn(
+          "font-mono text-sm tabular-nums",
+          dir != null && tone(dir)
+        )}
       >
         {v}
       </div>
@@ -514,10 +546,13 @@ function Curve({
     <div>
       <div className="mb-1 flex justify-between text-xs text-muted-foreground">
         <span>
-          Equity ({date(curve[0][0])} → {date(curve[curve.length - 1][0])})
+          {t("Equity ({from} → {to})", {
+            from: date(curve[0][0]),
+            to: date(curve[curve.length - 1][0]),
+          })}
         </span>
         <span className="font-mono">
-          low {usd(lo, 0)} · high {usd(hi, 0)}
+          {t("low {lo} · high {hi}", { lo: usd(lo, 0), hi: usd(hi, 0) })}
         </span>
       </div>
       <svg

@@ -3,10 +3,10 @@
 import type { Instrument } from "@/lib/api"
 
 export type Exchange = "binance" | "okx"
-export type Section = "market" | "coin" | "charts" | "wallet"
+export type Section = "market" | "coin" | "charts" | "ls" | "wallet"
 export type TerminalSearch = { symbol?: string; ex?: Exchange }
 
-const SECTIONS: ReadonlyArray<Section> = ["market", "coin", "charts", "wallet"]
+const SECTIONS: ReadonlyArray<Section> = ["market", "coin", "charts", "ls", "wallet"]
 const SECTION_KEY = "rinng.section.v1"
 const INSTRUMENT_KEY = "rinng.instrument.v1"
 

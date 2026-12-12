@@ -11,9 +11,14 @@ import type { Severity } from "@/lib/scan"
 import { groupFindings, money } from "@/lib/wallet-scan"
 import { SevPill } from "@/components/wallet/sev-pill"
 import type { Row } from "@/components/wallet/use-scan"
+import { mark, t } from "@/lib/i18n"
 
-const KIND: Record<string, string> = { erc20: "ERC-20", nft: "NFT", permit2: "Permit2", delegation: "7702 delegate" }
+// English (mark): shown with t()
+const KIND: Record<string, string> = { erc20: "ERC-20", nft: "NFT", permit2: "Permit2", delegation: mark("7702 delegate") }
 const SEVS: ReadonlyArray<Severity> = ["high", "medium", "low"]
+const SEV_FILTER: Record<Severity, string> = { high: mark("High {n}"), medium: mark("Medium {n}"), low: mark("Low {n}") }
+const GROUP_WORD: Record<GroupBy, string> = { none: mark("none"), spender: mark("spender"), network: mark("network") }
+const HEADERS = [mark("Sev"), mark("Kind"), mark("Asset"), mark("Spender"), mark("Allowance"), mark("At risk"), ""]
 const SHOWN = 50
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`
 
@@ -25,7 +30,7 @@ function CopyButton({ text }: { text: string }) {
     <Button
       variant="ghost"
       size="icon-xs"
-      aria-label={copied === "ok" ? "Copied" : copied === "fail" ? "Copy failed" : "Copy address"}
+      aria-label={copied === "ok" ? t("Copied") : copied === "fail" ? t("Copy failed") : t("Copy address")}
       onClick={() => {
         const flash = (v: "ok" | "fail") => {
           setCopied(v)
@@ -65,8 +70,8 @@ function Spender({ r }: { r: Row }) {
       <span className="font-mono text-xs">{r.label && !r.eoa ? r.label : short(r.spender)}</span>
       {r.label && r.eoa && <span className="text-xs text-muted-foreground">({r.label})</span>}
       {r.eoa && <Tag>EOA</Tag>}
-      {r.proxy && <Tag>proxy</Tag>}
-      {!r.label && !r.eoa && <Tag>unknown</Tag>}
+      {r.proxy && <Tag>{t("proxy")}</Tag>}
+      {!r.label && !r.eoa && <Tag>{t("unknown")}</Tag>}
       <CopyButton text={r.spender} />
     </span>
   )
@@ -77,7 +82,7 @@ function AtRisk({ r }: { r: Row }) {
   return (
     <Tooltip>
       <TooltipTrigger render={<span tabIndex={0} />}>—</TooltipTrigger>
-      <TooltipContent>No price for this token</TooltipContent>
+      <TooltipContent>{t("No price for this token")}</TooltipContent>
     </Tooltip>
   )
 }
@@ -91,7 +96,7 @@ function ExplorerLink({ r }: { r: Row }) {
       href={explorerUrl(r)}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={`Open on ${n.explorer.name}`}
+      aria-label={t("Open on {name}", { name: n.explorer.name })}
       className="inline-flex size-6 items-center justify-center rounded text-muted-foreground hover:text-foreground"
     >
       <HugeiconsIcon icon={ArrowUpRight01Icon} size={14} />
@@ -102,7 +107,7 @@ function ExplorerLink({ r }: { r: Row }) {
 const rowTint = (r: Row, hl?: Set<string>) => (hl?.has(r.fp) ? "bg-sev-high/10" : "")
 const NewBadge = () => (
   <Badge variant="destructive" className="ml-1 h-4 px-1.5 text-[10px]">
-    New
+    {t("New")}
   </Badge>
 )
 
@@ -128,21 +133,21 @@ export function FindingsTable({
   const old = lookback.filter((l) => l.block > 0n)
 
   return (
-    <section aria-label="Findings" className="rounded-2xl border border-border bg-card p-4">
+    <section aria-label={t("Findings")} className="rounded-2xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="mr-2 font-heading text-sm">Findings ({rows.length})</h3>
+        <h3 className="mr-2 font-heading text-sm">{t("Findings ({n})", { n: rows.length })}</h3>
         {(["all", ...SEVS] as const).map((s) => (
           <Button key={s} size="xs" variant={sev === s ? "secondary" : "ghost"} aria-pressed={sev === s} onClick={() => setSev(s)}>
-            {s === "all" ? "All" : `${s[0].toUpperCase()}${s.slice(1)} ${count(s)}`}
+            {s === "all" ? t("All") : t(SEV_FILTER[s], { n: count(s) })}
           </Button>
         ))}
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button size="xs" variant="outline" className="ml-auto" />}>group: {by}</DropdownMenuTrigger>
+          <DropdownMenuTrigger render={<Button size="xs" variant="outline" className="ml-auto" />}>{t("group: {by}", { by: t(GROUP_WORD[by]) })}</DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuRadioGroup value={by} onValueChange={(v) => setBy(v as GroupBy)}>
               {(["none", "spender", "network"] as const).map((g) => (
                 <DropdownMenuRadioItem key={g} value={g}>
-                  {g}
+                  {t(GROUP_WORD[g])}
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
@@ -153,10 +158,10 @@ export function FindingsTable({
       <table className="mt-3 hidden w-full text-left text-sm md:table">
         <thead className="text-xs text-muted-foreground">
           <tr>
-            {["Sev", "Kind", "Asset", "Spender", "Allowance", "At risk", ""].map((h) => (
+            {HEADERS.map((h) => (
               <th key={h || "link"} scope="col" className="py-1 pr-3 font-normal">
-                {h}
-                {!h && <span className="sr-only">Link</span>}
+                {h && t(h)}
+                {!h && <span className="sr-only">{t("Link")}</span>}
               </th>
             ))}
           </tr>
@@ -176,7 +181,7 @@ export function FindingsTable({
                   <SevPill severity={r.severity} />
                   {highlight?.has(r.fp) && <NewBadge />}
                 </td>
-                <td className="pr-3">{KIND[r.kind] ?? r.kind}</td>
+                <td className="pr-3">{t(KIND[r.kind] ?? r.kind)}</td>
                 <td className="pr-3">
                   <Asset r={r} />
                 </td>
@@ -202,7 +207,7 @@ export function FindingsTable({
             <div className="flex items-center gap-2">
               <SevPill severity={r.severity} />
               {highlight?.has(r.fp) && <NewBadge />}
-              <span className="text-muted-foreground">{KIND[r.kind] ?? r.kind}</span>
+              <span className="text-muted-foreground">{t(KIND[r.kind] ?? r.kind)}</span>
               <span className="ml-auto">
                 <ExplorerLink r={r} />
               </span>
@@ -215,7 +220,7 @@ export function FindingsTable({
             <div className="flex justify-between text-xs text-muted-foreground">
               <span>{r.allowance}</span>
               <span>
-                at risk <AtRisk r={r} />
+                {t("at risk")} <AtRisk r={r} />
               </span>
             </div>
           </li>
@@ -224,13 +229,19 @@ export function FindingsTable({
 
       {!all && filtered.length > SHOWN && (
         <Button className="mt-3" size="sm" variant="outline" onClick={() => setAll(true)}>
-          Show all {filtered.length}
+          {t("Show all {n}", { n: filtered.length })}
         </Button>
       )}
       {old.length > 0 && (
         <p className="mt-3 text-xs text-muted-foreground">
-          {old.map((l) => `Approvals granted before block ${l.block.toLocaleString("en-US")}${old.length > 1 ? ` on ${l.name}` : ""} were not read.`).join(" ")}{" "}
-          Check on revoke.cash for the full history.
+          {old
+            .map((l) =>
+              old.length > 1
+                ? t("Approvals granted before block {block} on {name} were not read.", { block: l.block.toLocaleString("en-US"), name: l.name })
+                : t("Approvals granted before block {block} were not read.", { block: l.block.toLocaleString("en-US") })
+            )
+            .join(" ")}{" "}
+          {t("Check on revoke.cash for the full history.")}
         </p>
       )}
     </section>
@@ -243,7 +254,7 @@ export function ChainSections({ report }: { report: ChainReport }) {
     <div className="flex flex-col gap-3">
       {report.sections.map((s) => (
         <section key={s.title} className="rounded-2xl border border-border bg-card p-4">
-          <h3 className="font-heading text-sm">{s.title}</h3>
+          <h3 className="font-heading text-sm">{t(s.title)}</h3>
           <p className="mt-1 text-xs text-muted-foreground">{s.summary}</p>
           <ul className="mt-2 flex flex-col gap-2">
             {s.findings.map((f) => (

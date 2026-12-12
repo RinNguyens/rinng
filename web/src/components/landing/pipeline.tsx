@@ -9,6 +9,7 @@ import {
   Layers01Icon,
   TestTube01Icon,
 } from "@hugeicons/core-free-icons"
+import { mark, t } from "@/lib/i18n"
 
 /* rinng's data route as a routing diagram: the two exchanges feed one collector, a local store,
    the analysis modules, and three ways to read the result. `step` (0-3) lights the part a
@@ -20,13 +21,13 @@ type Node = { id: NodeId; title: string; sub: string; icon: ReactNode; step: num
 const hi = (icon: typeof DatabaseIcon) => <HugeiconsIcon icon={icon} size={20} strokeWidth={1.5} />
 
 const NODES: Array<Node> = [
-  { id: "binance", title: "Binance", sub: "USDT perps", icon: <ExchangeBinance variant="branded" size={20} />, step: 0 },
-  { id: "okx", title: "OKX", sub: "USDT perps", icon: <ExchangeOkx variant="branded" size={20} />, step: 0 },
-  { id: "collector", title: "Collector", sub: "WebSocket, 24/7", icon: hi(Activity01Icon), step: 0 },
-  { id: "store", title: "Local store", sub: "Parquet + DuckDB", icon: hi(DatabaseIcon), step: 1 },
-  { id: "analysis", title: "Analysis", sub: "9 modules", icon: hi(Layers01Icon), step: 2 },
-  { id: "terminal", title: "Web terminal", sub: "Live charts", icon: hi(ComputerIcon), step: 3 },
-  { id: "backtest", title: "Backtests", sub: "Fees, slippage", icon: hi(TestTube01Icon), step: 3 },
+  { id: "binance", title: "Binance", sub: mark("USDT perps"), icon: <ExchangeBinance variant="branded" size={20} />, step: 0 },
+  { id: "okx", title: "OKX", sub: mark("USDT perps"), icon: <ExchangeOkx variant="branded" size={20} />, step: 0 },
+  { id: "collector", title: mark("Collector"), sub: "WebSocket, 24/7", icon: hi(Activity01Icon), step: 0 },
+  { id: "store", title: mark("Local store"), sub: "Parquet + DuckDB", icon: hi(DatabaseIcon), step: 1 },
+  { id: "analysis", title: mark("Analysis"), sub: mark("9 modules"), icon: hi(Layers01Icon), step: 2 },
+  { id: "terminal", title: "Web terminal", sub: mark("Live charts"), icon: hi(ComputerIcon), step: 3 },
+  { id: "backtest", title: mark("Backtests"), sub: mark("Fees, slippage"), icon: hi(TestTube01Icon), step: 3 },
   { id: "pine", title: "Pine Script", sub: "TradingView v6", icon: hi(CodeIcon), step: 3 },
 ]
 
@@ -93,7 +94,7 @@ const TALL: Layout = {
 function Diagram({ layout, step, live, className }: { layout: Layout; step: number; live: boolean; className: string }) {
   const H = 64
   return (
-    <svg viewBox={`0 0 ${layout.w} ${layout.h}`} className={className} role="img" aria-label="Binance and OKX feed the rinng collector, a local Parquet and DuckDB store and nine analysis modules, which serve the web terminal, backtests and Pine Script indicators.">
+    <svg viewBox={`0 0 ${layout.w} ${layout.h}`} className={className} role="img" aria-label={t("Binance and OKX feed the rinng collector, a local Parquet and DuckDB store and nine analysis modules, which serve the web terminal, backtests and Pine Script indicators.")}>
       {layout.paths.map((p, k) => (
         <path
           key={k}
@@ -124,10 +125,10 @@ function Diagram({ layout, step, live, className }: { layout: Layout; step: numb
               {n.icon}
             </g>
             <text x={62} y={30} fill="#111" style={{ fontFamily: "var(--rl-sans)", fontSize: 15, fontWeight: 500 }}>
-              {n.title}
+              {t(n.title)}
             </text>
             <text x={62} y={47} fill="#6b6b6b" style={{ fontFamily: "var(--rl-mono)", fontSize: 11 }}>
-              {n.sub}
+              {t(n.sub)}
             </text>
           </g>
         )

@@ -10,6 +10,7 @@ import {
 import { api } from "@/lib/api"
 import type { News, NewsItem, NewsOutlook } from "@/lib/api"
 import { cn } from "@/lib/utils"
+import { mark, t } from "@/lib/i18n"
 
 // One shared poller: the ticker and the dashboard card read the same snapshot.
 const POLL_MS = 20_000
@@ -54,12 +55,16 @@ export function useNews(coin?: string): News | null {
 }
 
 const TONE = {
-  bullish: { text: "text-up", bg: "bg-up/15 text-up", label: "Bullish" },
-  bearish: { text: "text-down", bg: "bg-down/15 text-down", label: "Bearish" },
+  bullish: { text: "text-up", bg: "bg-up/15 text-up", label: mark("Bullish") },
+  bearish: {
+    text: "text-down",
+    bg: "bg-down/15 text-down",
+    label: mark("Bearish"),
+  },
   neutral: {
     text: "text-muted-foreground",
     bg: "bg-muted text-muted-foreground",
-    label: "Neutral",
+    label: mark("Neutral"),
   },
 } as const
 
@@ -83,18 +88,18 @@ function tickerItems(n: News): Array<NewsItem> {
 }
 
 function Headline({ it, fresh }: { it: NewsItem; fresh: boolean }) {
-  const t = TONE[it.sentiment]
+  const tone = TONE[it.sentiment]
   return (
     <a
       href={it.url}
       target="_blank"
       rel="noreferrer"
       className="inline-flex shrink-0 items-center gap-1.5 px-4 text-xs hover:underline"
-      title={`${it.source} · ${it.tags.join(", ") || "no tag"}`}
+      title={`${it.source} · ${it.tags.join(", ") || t("no tag")}`}
     >
       {fresh ? (
         <span className="rounded bg-primary px-1 text-[10px] font-semibold text-primary-foreground">
-          NEW
+          {t("NEW")}
         </span>
       ) : null}
       <span
@@ -108,7 +113,7 @@ function Headline({ it, fresh }: { it: NewsItem; fresh: boolean }) {
         )}
       />
       {it.impact === 3 ? (
-        <span className={cn("font-semibold", t.text)}>!</span>
+        <span className={cn("font-semibold", tone.text)}>!</span>
       ) : null}
       <span className="text-muted-foreground">{it.source}</span>
       <span className={cn(it.impact === 3 && "font-medium text-foreground")}>
@@ -147,12 +152,12 @@ export function NewsTicker() {
     added.forEach((id) => seen.current!.add(id))
     if (!added.length) return
     setFresh((f) => new Set([...f, ...added]))
-    const t = setTimeout(
+    const timeout = setTimeout(
       () =>
         setFresh((f) => new Set([...f].filter((id) => !added.includes(id)))),
       300_000
     )
-    return () => clearTimeout(t)
+    return () => clearTimeout(timeout)
   }, [n])
 
   if (!n)
@@ -164,16 +169,19 @@ export function NewsTicker() {
   return (
     <div
       className="flex h-8 shrink-0 items-center overflow-hidden border-b border-foreground/10 bg-card"
-      aria-label="Market news"
+      aria-label={t("Market news")}
     >
       <span
         className={cn(
           "z-10 flex h-full shrink-0 items-center gap-1.5 px-3 text-xs font-medium",
           m.bg
         )}
-        title={`24h news sentiment ${n.market.score.toFixed(2)} from ${n.market.count} headlines (keyword rules)`}
+        title={t(
+          "24h news sentiment {score} from {n} headlines (keyword rules)",
+          { score: n.market.score.toFixed(2), n: n.market.count }
+        )}
       >
-        News · {m.label}
+        {t("News · {label}", { label: t(m.label) })}
       </span>
       <div className="relative min-w-0 flex-1 overflow-hidden">
         <div
@@ -200,16 +208,18 @@ export function NewsTicker() {
 }
 
 function OutlookPill({ o, label }: { o: NewsOutlook; label: string }) {
-  const t = TONE[o.label]
+  const tone = TONE[o.label]
   return (
     <div className="flex items-center justify-between gap-2 rounded-xl bg-muted/50 px-3 py-2">
       <span className="text-xs text-muted-foreground">{label}</span>
-      <span className={cn("rounded-md px-2 py-0.5 text-xs font-medium", t.bg)}>
-        {t.label} {o.score >= 0 ? "+" : ""}
+      <span
+        className={cn("rounded-md px-2 py-0.5 text-xs font-medium", tone.bg)}
+      >
+        {t(tone.label)} {o.score >= 0 ? "+" : ""}
         {o.score.toFixed(2)}
       </span>
       <span className="font-heading text-[11px] text-muted-foreground">
-        {o.count} in 24h
+        {t("{n} in 24h", { n: o.count })}
       </span>
     </div>
   )
@@ -225,16 +235,16 @@ export function NewsCard({ base: coin }: { base: string }) {
   return (
     <Card size="sm" className="shrink-0">
       <CardHeader>
-        <CardTitle>Market-moving news</CardTitle>
+        <CardTitle>{t("Market-moving news")}</CardTitle>
         <CardAction>
           <span className="text-[11px] text-muted-foreground">
-            keyword-scored · updated {ago(n.updated)} ago
+            {t("keyword-scored · updated {ago} ago", { ago: ago(n.updated) })}
           </span>
         </CardAction>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="grid gap-2 md:grid-cols-2">
-          <OutlookPill o={n.market} label="Market" />
+          <OutlookPill o={n.market} label={t("Market")} />
           {n.coin ? <OutlookPill o={n.coin} label={coin} /> : null}
         </div>
         <ul className="space-y-1.5">
@@ -243,7 +253,7 @@ export function NewsCard({ base: coin }: { base: string }) {
               <Badge
                 className={cn("shrink-0 text-[10px]", TONE[it.sentiment].bg)}
               >
-                {TONE[it.sentiment].label}
+                {t(TONE[it.sentiment].label)}
               </Badge>
               <a
                 href={it.url}
@@ -260,7 +270,7 @@ export function NewsCard({ base: coin }: { base: string }) {
           ))}
           {!list.length ? (
             <li className="text-xs text-muted-foreground">
-              No important news for {coin} yet.
+              {t("No important news for {coin} yet.", { coin })}
             </li>
           ) : null}
         </ul>

@@ -16,22 +16,25 @@ import type { Wallet } from "@/lib/wallet-store"
 import { NetworkIcon } from "@/components/wallet/network-picker"
 import { GRADE_TEXT } from "@/components/wallet/score-card"
 import { EVM_ALL, doneOutcomes, recordScan, runNets, walletStore } from "@/components/wallet/use-scan"
+import { mark, t } from "@/lib/i18n"
 
 const MAX = 20
+// English (mark): shown with t()
 const ADD_ERROR = {
-  duplicate: "Already in your watchlist",
-  full: "20 wallets is the limit",
-  empty: "Paste a wallet address.",
+  duplicate: mark("Already in your watchlist"),
+  full: mark("20 wallets is the limit"),
+  empty: mark("Paste a wallet address."),
 }
-const netName = (net: string) => (net === EVM_ALL ? "All EVM" : networkOf(net).name)
+const HEADERS = [mark("Label"), mark("Address"), mark("Network"), mark("Grade"), mark("Score"), mark("At risk"), mark("New since last"), mark("Scanned")]
+const netName = (net: string) => (net === EVM_ALL ? t("All EVM") : networkOf(net).name)
 const keyOf = (w: Wallet) => `${w.address.toLowerCase()}|${w.net}`
 
 function NetPick({ value, onChange, evm }: { value: string; onChange: (v: string) => void; evm: boolean }) {
   const items = [
-    ...(evm ? [{ value: EVM_ALL, label: "All EVM", icon: <NetworkIcon id="eth" size={16} /> }] : []),
+    ...(evm ? [{ value: EVM_ALL, label: t("All EVM"), icon: <NetworkIcon id="eth" size={16} /> }] : []),
     ...NETWORKS.map((n) => ({ value: n.key, label: n.name, icon: <NetworkIcon id={n.key} size={16} /> })),
   ]
-  return <Pick items={items} value={value} onChange={onChange} label="Network" className="h-9" />
+  return <Pick items={items} value={value} onChange={onChange} label={t("Network")} className="h-9" />
 }
 
 function AddDialog({ open, onOpenChange, onAdd }: { open: boolean; onOpenChange: (o: boolean) => void; onAdd: (a: { address: string; net: string; label: string }) => string | null }) {
@@ -42,7 +45,7 @@ function AddDialog({ open, onOpenChange, onAdd }: { open: boolean; onOpenChange:
   const d = detectAddress(address)
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!d.ok) return setError(address.trim() ? d.reason : ADD_ERROR.empty)
+    if (!d.ok) return setError(address.trim() ? d.reason : t(ADD_ERROR.empty))
     const err = onAdd({ address: d.address, net: net === EVM_ALL && d.family !== "evm" ? networkFor(d.family, net) : net, label })
     if (err) return setError(err)
     setAddress("")
@@ -54,12 +57,12 @@ function AddDialog({ open, onOpenChange, onAdd }: { open: boolean; onOpenChange:
       <DialogContent>
         <form onSubmit={submit} noValidate className="grid gap-4">
           <DialogHeader>
-            <DialogTitle>Add wallet</DialogTitle>
-            <DialogDescription>Saved in this browser only.</DialogDescription>
+            <DialogTitle>{t("Add wallet")}</DialogTitle>
+            <DialogDescription>{t("Saved in this browser only.")}</DialogDescription>
           </DialogHeader>
           <Input
-            aria-label="Address"
-            placeholder="Address (required)"
+            aria-label={t("Address")}
+            placeholder={t("Address (required)")}
             value={address}
             spellCheck={false}
             className="font-mono"
@@ -71,14 +74,14 @@ function AddDialog({ open, onOpenChange, onAdd }: { open: boolean; onOpenChange:
               if (x.family) setNet((k) => (k === EVM_ALL && x.family === "evm" ? k : networkFor(x.family!, k)))
             }}
           />
-          <Input aria-label="Label" placeholder="Label (optional)" maxLength={24} value={label} onChange={(e) => setLabel(e.target.value)} />
+          <Input aria-label={t("Label")} placeholder={t("Label (optional)")} maxLength={24} value={label} onChange={(e) => setLabel(e.target.value)} />
           <NetPick value={net} onChange={setNet} evm={!address.trim() || d.family === "evm"} />
           {error && <p className="text-xs text-destructive">{error}</p>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t("Cancel")}
             </Button>
-            <Button type="submit">Add</Button>
+            <Button type="submit">{t("Add")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -129,40 +132,40 @@ export function WatchlistTable({ onOpen }: { onOpen: (address: string, net: stri
   const addButton = (
     <Button size="sm" disabled={full} onClick={() => setAdding(true)}>
       <HugeiconsIcon icon={Add01Icon} />
-      Add wallet
+      {t("Add wallet")}
     </Button>
   )
 
   return (
-    <section aria-label="Watchlist" className="flex flex-col gap-3">
+    <section aria-label={t("Watchlist")} className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
         {full ? (
           <Tooltip>
             <TooltipTrigger render={<span tabIndex={0} />}>{addButton}</TooltipTrigger>
-            <TooltipContent>20 wallets is the limit</TooltipContent>
+            <TooltipContent>{t(ADD_ERROR.full)}</TooltipContent>
           </Tooltip>
         ) : (
           addButton
         )}
         <Button size="sm" variant="outline" className="ml-auto" disabled={list.length === 0 || busy.size > 0} onClick={() => void pool(list, 2, scanOne)}>
-          Re-scan all
+          {t("Re-scan all")}
         </Button>
       </div>
-      {!saving && <p className="text-xs text-muted-foreground">Your browser is not saving data; this list will be gone when you close the tab.</p>}
+      {!saving && <p className="text-xs text-muted-foreground">{t("Your browser is not saving data; this list will be gone when you close the tab.")}</p>}
       {list.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No saved wallets yet. Add one to re-check it later.</p>
+        <p className="text-sm text-muted-foreground">{t("No saved wallets yet. Add one to re-check it later.")}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="text-xs text-muted-foreground">
               <tr>
-                {["Label", "Address", "Network", "Grade", "Score", "At risk", "New since last", "Scanned"].map((h) => (
+                {HEADERS.map((h) => (
                   <th key={h} scope="col" className="py-1 pr-3 font-normal whitespace-nowrap">
-                    {h}
+                    {t(h)}
                   </th>
                 ))}
                 <th scope="col" className="w-8">
-                  <span className="sr-only">Actions</span>
+                  <span className="sr-only">{t("Actions")}</span>
                 </th>
               </tr>
             </thead>
@@ -182,7 +185,7 @@ export function WatchlistTable({ onOpen }: { onOpen: (address: string, net: stri
                     <td className="pr-3">
                       {diff && (diff.newHigh.length || diff.newOther.length || diff.removed.length) ? (
                         <button type="button" onClick={() => onOpen(w.address, w.net)} className="flex gap-2 text-xs underline-offset-4 hover:underline">
-                          {diff.newHigh.length > 0 && <span className="text-sev-high">+{diff.newHigh.length} HIGH</span>}
+                          {diff.newHigh.length > 0 && <span className="text-sev-high">{t("+{n} HIGH", { n: diff.newHigh.length })}</span>}
                           {diff.newOther.length > 0 && <span className="text-muted-foreground">+{diff.newOther.length}</span>}
                           {diff.removed.length > 0 && <span className="text-pass">−{diff.removed.length}</span>}
                         </button>
@@ -192,25 +195,25 @@ export function WatchlistTable({ onOpen }: { onOpen: (address: string, net: stri
                     </td>
                     <td className="pr-3 whitespace-nowrap text-muted-foreground">
                       {busy.has(k) ? (
-                        <HugeiconsIcon icon={Loading03Icon} size={14} aria-label="Scanning" className="animate-spin motion-reduce:animate-none" />
+                        <HugeiconsIcon icon={Loading03Icon} size={14} aria-label={t("Scanning")} className="animate-spin motion-reduce:animate-none" />
                       ) : failed.has(k) ? (
-                        <span className="text-sev-high">could not read</span>
+                        <span className="text-sev-high">{t("could not read")}</span>
                       ) : partial.has(k) ? (
-                        <span className="text-sev-medium">partial</span>
+                        <span className="text-sev-medium">{t("partial")}</span>
                       ) : last ? (
                         ago(last.at / 1000)
                       ) : (
-                        "never"
+                        t("never")
                       )}
                     </td>
                     <td>
                       <DropdownMenu>
-                        <DropdownMenuTrigger render={<Button variant="ghost" size="icon-xs" aria-label={`Actions for ${w.label}`} />}>
+                        <DropdownMenuTrigger render={<Button variant="ghost" size="icon-xs" aria-label={t("Actions for {label}", { label: w.label })} />}>
                           <HugeiconsIcon icon={MoreHorizontalIcon} />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem disabled={busy.has(k)} onClick={() => void scanOne(w)}>
-                            Scan now
+                            {t("Scan now")}
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             onClick={() => {
@@ -218,10 +221,10 @@ export function WatchlistTable({ onOpen }: { onOpen: (address: string, net: stri
                               setDlg({ kind: "rename", w })
                             }}
                           >
-                            Rename
+                            {t("Rename")}
                           </DropdownMenuItem>
                           <DropdownMenuItem variant="destructive" onClick={() => setDlg({ kind: "remove", w })}>
-                            Remove
+                            {t("Remove")}
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
@@ -239,7 +242,7 @@ export function WatchlistTable({ onOpen }: { onOpen: (address: string, net: stri
         onOpenChange={setAdding}
         onAdd={(a) => {
           const r = addWallet(list, a)
-          if (!r.ok) return ADD_ERROR[r.error]
+          if (!r.ok) return t(ADD_ERROR[r.error])
           save(r.list)
           setAdding(false)
           return null
@@ -256,14 +259,14 @@ export function WatchlistTable({ onOpen }: { onOpen: (address: string, net: stri
             }}
           >
             <DialogHeader>
-              <DialogTitle>Rename wallet</DialogTitle>
+              <DialogTitle>{t("Rename wallet")}</DialogTitle>
             </DialogHeader>
-            <Input aria-label="Label" maxLength={24} value={name} onChange={(e) => setName(e.target.value)} />
+            <Input aria-label={t("Label")} maxLength={24} value={name} onChange={(e) => setName(e.target.value)} />
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setDlg(null)}>
-                Cancel
+                {t("Cancel")}
               </Button>
-              <Button type="submit">Save</Button>
+              <Button type="submit">{t("Save")}</Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -271,12 +274,12 @@ export function WatchlistTable({ onOpen }: { onOpen: (address: string, net: stri
       <Dialog open={dlg?.kind === "remove"} onOpenChange={(o) => !o && setDlg(null)}>
         <DialogContent showCloseButton={false}>
           <DialogHeader>
-            <DialogTitle>Remove {dlg?.w.label}?</DialogTitle>
-            <DialogDescription>It leaves this browser&apos;s list. Nothing on-chain changes.</DialogDescription>
+            <DialogTitle>{t("Remove {label}?", { label: dlg?.w.label ?? "" })}</DialogTitle>
+            <DialogDescription>{t("It leaves this browser's list. Nothing on-chain changes.")}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDlg(null)}>
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button
               variant="destructive"
@@ -285,7 +288,7 @@ export function WatchlistTable({ onOpen }: { onOpen: (address: string, net: stri
                 setDlg(null)
               }}
             >
-              Remove
+              {t("Remove")}
             </Button>
           </DialogFooter>
         </DialogContent>

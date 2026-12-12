@@ -25,7 +25,7 @@ from rinng.service import NETWORK_ERRORS, BadRequest, NotFound, Rinng
 log = logging.getLogger(__name__)
 
 Exchange = Literal["binance", "okx"]
-Timeframe = Literal["5m", "15m", "1h", "4h", "1d", "1w"]
+Timeframe = Literal["5m", "15m", "1h", "4h", "1d", "1w", "1M"]
 LensName = Literal[
     "structure", "liquidity", "profile", "wyckoff", "derivatives", "indicators", "forecast"
 ]

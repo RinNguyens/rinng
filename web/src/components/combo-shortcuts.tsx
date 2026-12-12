@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { COMBOS } from "@/lib/combos"
 import type { Combo } from "@/lib/combos"
+import { t } from "@/lib/i18n"
 
 // One row of chart-combo cards; each opens its combo as a new Charts tab.
 export function ComboShortcuts({
@@ -18,8 +19,10 @@ export function ComboShortcuts({
         <Card key={c.id} size="sm" className="gap-2">
           <CardContent className="flex h-full flex-col gap-3">
             <div className="space-y-1">
-              <div className="font-heading text-sm font-medium">{c.title}</div>
-              <p className="text-xs text-muted-foreground">{c.question}</p>
+              <div className="font-heading text-sm font-medium">
+                {t(c.title)}
+              </div>
+              <p className="text-xs text-muted-foreground">{t(c.question)}</p>
             </div>
             <Button
               size="sm"
@@ -27,7 +30,7 @@ export function ComboShortcuts({
               className="mt-auto self-start"
               onClick={() => onOpen(c)}
             >
-              Open as chart tab
+              {t("Open as chart tab")}
             </Button>
           </CardContent>
         </Card>

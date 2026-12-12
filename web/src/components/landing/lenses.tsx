@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react"
+import { mark, t } from "@/lib/i18n"
 import { swings, type Bar } from "./market"
 
 /* The nine analysis lenses, each drawn as a schematic over one fixed illustrative series
@@ -6,15 +7,15 @@ import { swings, type Bar } from "./market"
    marks, not market data: no prices or dates are shown. */
 
 export const LENSES = [
-  { name: "Market structure", line: "Swing highs and lows, the trend they make and every break of structure." },
-  { name: "Smart Money Concepts", line: "Order blocks, fair value gaps, BOS and CHoCH, drawn where they formed." },
-  { name: "Liquidity", line: "Equal highs and lows, and the pools of stops resting beyond them." },
-  { name: "Volume profile", line: "Where volume traded: point of control, value area, high and low nodes." },
-  { name: "Order flow", line: "Buy and sell delta for every bar and its running total against price." },
-  { name: "Derivatives", line: "Funding, open interest and long/short ratios from Binance and OKX." },
-  { name: "Wyckoff", line: "Accumulation and distribution phases, springs and upthrusts." },
-  { name: "Elliott waves", line: "Impulse and correction counts on confirmed swings." },
-  { name: "Forecast", line: "A probability cone for the next bars and the odds of touching each level." },
+  { name: mark("Market structure"), line: mark("Swing highs and lows, the trend they make and every break of structure.") },
+  { name: "Smart Money Concepts", line: mark("Order blocks, fair value gaps, BOS and CHoCH, drawn where they formed.") },
+  { name: mark("Liquidity"), line: mark("Equal highs and lows, and the pools of stops resting beyond them.") },
+  { name: "Volume profile", line: mark("Where volume traded: point of control, value area, high and low nodes.") },
+  { name: mark("Order flow"), line: mark("Buy and sell delta for every bar and its running total against price.") },
+  { name: mark("Derivatives"), line: mark("Funding, open interest and long/short ratios from Binance and OKX.") },
+  { name: "Wyckoff", line: mark("Accumulation and distribution phases, springs and upthrusts.") },
+  { name: mark("Elliott waves"), line: mark("Impulse and correction counts on confirmed swings.") },
+  { name: mark("Forecast"), line: mark("A probability cone for the next bars and the odds of touching each level.") },
 ] as const
 
 // ---- the illustrative series --------------------------------------------------------------
@@ -140,7 +141,7 @@ function Liquidity() {
       <line x1={x(RANGE.from)} x2={X1} y1={y(rangeHigh)} y2={y(rangeHigh)} stroke={WHITE} strokeDasharray="2 3" />
       <Label px={X1 + 6} py={y(rangeHigh) + 3} anchor="start">EQH</Label>
       <line x1={x(RANGE.from)} x2={x(19)} y1={y(rangeLow)} y2={y(rangeLow)} stroke={BLUE} strokeDasharray="2 3" />
-      <Label px={x(19) + 8} py={y(rangeLow) + 3} fill={BLUE} anchor="start">EQL · stops</Label>
+      <Label px={x(19) + 8} py={y(rangeLow) + 3} fill={BLUE} anchor="start">{t("EQL · stops")}</Label>
       <circle cx={x(16)} cy={y(SERIES[16].l)} r={7} fill="none" stroke={BLUE} />
       <Label px={x(16)} py={y(SERIES[16].l) + 18} fill={BLUE}>sweep</Label>
     </>
@@ -264,7 +265,7 @@ const DRAW = [Structure, Smc, Liquidity, Profile, Flow, Derivatives, Wyckoff, El
 export function LensDiagram({ index }: { index: number }) {
   const Draw = DRAW[index]
   return (
-    <svg viewBox="0 0 400 300" className="h-full w-full" role="img" aria-label={`${LENSES[index].name}, drawn as a diagram`}>
+    <svg viewBox="0 0 400 300" className="h-full w-full" role="img" aria-label={t("{name}, drawn as a diagram", { name: t(LENSES[index].name) })}>
       <Draw />
     </svg>
   )
@@ -297,9 +298,9 @@ export function SandSwap({ index, render, reduced }: { index: number; render: (i
     let frame = 0
     const tick = (now: number) => {
       start ??= now
-      const t = Math.min(1, (now - start) / ms)
-      apply(entering ? Math.pow(1 - t, 4) : Math.pow(t, 3), entering)
-      if (t < 1) frame = requestAnimationFrame(tick)
+      const k = Math.min(1, (now - start) / ms)
+      apply(entering ? Math.pow(1 - k, 4) : Math.pow(k, 3), entering)
+      if (k < 1) frame = requestAnimationFrame(tick)
       else done?.()
     }
     frame = requestAnimationFrame(tick)
